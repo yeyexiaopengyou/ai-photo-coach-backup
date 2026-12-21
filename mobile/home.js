@@ -421,7 +421,7 @@ $("refUploadInput").addEventListener("change", (e) => {
   e.target.value = "";
 });
 
-/* ---------- 导入修图（修图页待开发，先暂存） ---------- */
+/* ---------- 导入修图（选图后直接进入多光标修图页） ---------- */
 $("retouchCard").addEventListener("click", () => $("retouchInput").click());
 $("retouchInput").addEventListener("change", (e) => {
   const file = e.target.files && e.target.files[0];
@@ -430,16 +430,29 @@ $("retouchInput").addEventListener("change", (e) => {
   reader.onload = async () => {
     try {
       sessionStorage.setItem("apc_retouch_src", await toJpegDataUrl(reader.result, 1280));
+      location.href = "retouch.html";
     } catch (err) {
-      console.warn(err);
+      toast("图片过大，请换一张试试");
     }
-    toast("修图页开发中，图片已暂存");
   };
   reader.readAsDataURL(file);
   e.target.value = "";
 });
 
-/* ---------- 草稿箱 ---------- */
+/* ---------- 草稿箱（支持点开抽屉预览、删除、下载、一键去多光标修图） ---------- */
+function getDrafts() {
+  try { return JSON.parse(localStorage.getItem("apc_drafts") || "[]"); } catch (_) { return []; }
+}
+function saveDrafts(list) {
+  try { localStorage.setItem("apc_drafts", JSON.stringify(list)); } catch (_) {}
+}
+function formatShortTime(ts) {
+  if (!ts) return "";
+  const d = new Date(ts);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function countUp(el, to) {
   if (reduceMotion || to === 0) { el.textContent = to; return; }
   const t0 = performance.now();
@@ -450,16 +463,102 @@ function countUp(el, to) {
   };
   requestAnimationFrame(tick);
 }
-(function renderDrafts() {
-  let drafts = [];
-  try { drafts = JSON.parse(localStorage.getItem("apc_drafts") || "[]"); } catch (err) { drafts = []; }
-  countUp($("draftCount"), drafts.length);
-  if (drafts.length === 0) return;
-  $("draftHint").textContent = "继续上次未完成的作品";
-  $("draftStack").innerHTML = drafts.slice(0, 3).map((d) => `<img src="${d.thumb}" alt="" />`).join("");
-})();
 
-$("tabMine").addEventListener("click", () => { buzz(6); toast("「我的」页开发中"); });
+function renderDrafts(animateCount = true) {
+  const drafts = getDrafts();
+  if (animateCount) countUp($("draftCount"), drafts.length);
+  else $("draftCount").textContent = drafts.length;
+
+  if (drafts.length === 0) {
+    $("draftHint").textContent = "拍一张就会出现在这";
+    $("draftStack").innerHTML = "";
+  } else {
+    $("draftHint").textContent = "点击查看或继续调色";
+    $("draftStack").innerHTML = drafts.slice(0, 3).map((d) => `<img src="${d.thumb}" alt="" />`).join("");
+  }
+}
+
+function renderDraftSheet() {
+  const drafts = getDrafts();
+  const grid = $("draftGrid");
+  if (drafts.length === 0) {
+    grid.innerHTML =
+      `<div class="draft-empty-box">草稿箱还是空的~<br/>去拍一张照片，或点右上角「🪄 样张试修」直接体验多光标自动调色！</div>`;
+    return;
+  }
+  grid.innerHTML = drafts
+    .map(
+      (d) => `
+      <div class="draft-card" data-id="${d.id}">
+        <img src="${d.photo || d.thumb}" alt="${d.title || "草稿"}" class="draft-open" />
+        <button class="draft-del" data-del="${d.id}" title="删除">✕</button>
+        <div class="draft-meta">
+          <div class="draft-meta-top">
+            <span>${d.title || "随手抓拍"}</span>
+            <span class="draft-time">${formatShortTime(d.ts)}</span>
+          </div>
+          <div class="draft-btns">
+            <button class="draft-btn gold" data-retouch="${d.id}">🪄 调色</button>
+            <button class="draft-btn" data-dl="${d.id}">⬇ 保存</button>
+          </div>
+        </div>
+      </div>`
+    )
+    .join("");
+}
+
+function openDraftSheet() {
+  buzz(8);
+  renderDraftSheet();
+  $("draftMask").classList.add("open");
+}
+function closeDraftSheet() {
+  $("draftMask").classList.remove("open");
+}
+
+$("draftTile").addEventListener("click", openDraftSheet);
+$("tabMine").addEventListener("click", openDraftSheet);
+$("draftClose").addEventListener("click", closeDraftSheet);
+$("draftMask").addEventListener("click", (e) => {
+  if (e.target === $("draftMask")) closeDraftSheet();
+});
+
+$("draftGrid").addEventListener("click", (e) => {
+  const delBtn = e.target.closest("[data-del]");
+  if (delBtn) {
+    const id = delBtn.dataset.del;
+    saveDrafts(getDrafts().filter((d) => d.id !== id));
+    renderDrafts(false);
+    renderDraftSheet();
+    toast("已从草稿箱移除");
+    return;
+  }
+
+  const dlBtn = e.target.closest("[data-dl]");
+  if (dlBtn) {
+    const item = getDrafts().find((d) => d.id === dlBtn.dataset.dl);
+    if (!item) return;
+    const a = document.createElement("a");
+    a.href = item.photo || item.thumb;
+    a.download = `photo-coach-${item.id}.jpg`;
+    a.click();
+    return;
+  }
+
+  const retouchBtn = e.target.closest("[data-retouch]") || e.target.closest(".draft-open");
+  if (retouchBtn) {
+    const card = e.target.closest(".draft-card");
+    const item = card && getDrafts().find((d) => d.id === card.dataset.id);
+    if (!item) return;
+    try {
+      sessionStorage.setItem("apc_retouch_src", item.photo || item.thumb);
+      sessionStorage.setItem("apc_retouch_draft_id", item.id);
+    } catch (_) {}
+    location.href = "retouch.html";
+  }
+});
+
+renderDrafts(true);
 
 renderChips();
 renderWaterfall();

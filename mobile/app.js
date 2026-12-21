@@ -370,11 +370,15 @@ function refreshAlbumThumb() {
     drafts = JSON.parse(localStorage.getItem("apc_drafts") || "[]");
   } catch (_) {}
   if (drafts.length > 0) {
+    els.albumThumb.href = "retouch.html";
+    els.albumThumb.title = "点击进入 AI 多光标调色";
     els.lastShotImg.src = drafts[0].thumb;
     els.lastShotImg.classList.remove("hidden");
     els.albumEmpty.classList.add("hidden");
     els.shotCount.textContent = String(drafts.length);
     els.shotCount.classList.remove("hidden");
+  } else {
+    els.albumThumb.href = "index.html";
   }
 }
 
@@ -385,7 +389,7 @@ els.shutterBtn.addEventListener("click", () => {
   void els.shutterFlash.offsetWidth;
   els.shutterFlash.classList.add("fire");
 
-  const fullPhoto = captureFrameBase64(1080, 0.86);
+  const fullPhoto = captureFrameBase64(800, 0.82);
   const thumb = captureFrameBase64(320, 0.72);
   let drafts = [];
   try {
@@ -394,6 +398,7 @@ els.shutterBtn.addEventListener("click", () => {
   drafts.unshift({
     id: `shot-${Date.now()}`,
     thumb,
+    photo: fullPhoto,
     title: state.references.length ? "同款复刻" : "随手抓拍",
     ts: Date.now(),
   });

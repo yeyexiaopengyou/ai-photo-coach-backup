@@ -129,6 +129,24 @@
       </button>
     </nav>
 
+    <!-- 草稿箱弹出抽屉 -->
+    <div class="sheet-mask" id="draftMask">
+      <div class="draft-sheet" id="draftSheet">
+        <div class="sheet-bar"></div>
+        <div class="sheet-head">
+          <div>
+            <p class="block-eyebrow">DRAFTS &amp; STUDIO</p>
+            <h3>草稿箱与成片</h3>
+          </div>
+          <div class="sheet-head-actions">
+            <a href="retouch.html" class="try-retouch-btn">🪄 样张试修</a>
+            <button class="sheet-close" id="draftClose" aria-label="关闭">✕</button>
+          </div>
+        </div>
+        <div class="draft-grid" id="draftGrid"></div>
+      </div>
+    </div>
+
     <div class="toast" id="toast"></div>
     <div class="iris" id="iris"></div>
   </div>
