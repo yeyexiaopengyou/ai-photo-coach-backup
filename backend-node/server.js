@@ -29,6 +29,9 @@ const ARK_API_KEY = process.env.ARK_API_KEY || "";
 const VISION_MODEL = process.env.VISION_MODEL || process.env.ARK_MODEL || "doubao-seed-2-1-lite-260915";
 const DEEP_MODEL = process.env.DEEP_MODEL || "doubao-seed-2-1-pro-260915";
 const ARK_FAST_MODEL = process.env.ARK_FAST_MODEL || "doubao-seed-2-0-mini-260428";
+const SPEECH_API_KEY = process.env.SPEECH_API_KEY || "";
+const SPEECH_SPEAKER_V3 = process.env.SPEECH_SPEAKER_V3 || "zh_female_vv_uranus_bigtts";
+const SPEECH_SPEAKER_V2 = process.env.SPEECH_SPEAKER_V2 || "zh_female_vv_uranus_bigtts";
 const DEFAULT_MOCK_MODE = (process.env.DEFAULT_MOCK_MODE || "false").toLowerCase() === "true";
 
 // ===== 2. 读取提示词模板 =====
@@ -135,6 +138,40 @@ function extractResponseText(data) {
   return "";
 }
 
+// 根据口语指导文本自动推导屏幕空间叠加提示 & 桌宠表情（零额外 token 开销，稳定不出错）
+function inferVisualCues(instruction, mode) {
+  const t = String(instruction || "");
+  if (/快门|很好|很棒|不错|可以拍|完美/.test(t)) {
+    return { overlay: "shutter_ready", overlay_label: "构图锁定 · 按快门", pet_mood: "happy" };
+  }
+  if (/左/.test(t)) {
+    return { overlay: "arrow_left", overlay_label: "向左微调", pet_mood: "guide" };
+  }
+  if (/右/.test(t)) {
+    return { overlay: "arrow_right", overlay_label: "向右微调", pet_mood: "guide" };
+  }
+  if (/压低|低一点|往下|蹲/.test(t)) {
+    return { overlay: "arrow_down", overlay_label: "压低机位", pet_mood: "guide" };
+  }
+  if (/抬高|高一点|往上|仰/.test(t)) {
+    return { overlay: "arrow_up", overlay_label: "抬高机位", pet_mood: "guide" };
+  }
+  if (/靠近|推近|往前|走近/.test(t)) {
+    return { overlay: "zoom_in", overlay_label: "镜头推近半步", pet_mood: "encourage" };
+  }
+  if (/后退|拉远|往后|退半步/.test(t)) {
+    return { overlay: "zoom_out", overlay_label: "稍微后退留白", pet_mood: "encourage" };
+  }
+  if (/光|亮|暗|暖|逆光|窗/.test(t)) {
+    return { overlay: "light_hint", overlay_label: "寻光微调", pet_mood: "encourage" };
+  }
+  return {
+    overlay: mode === "qa" ? "none" : "level_line",
+    overlay_label: mode === "qa" ? "" : "保持水平稳定",
+    pet_mood: mode === "qa" ? "encourage" : "guide",
+  };
+}
+
 // ===== 4. 调用火山方舟豆包视觉模型（Responses 格式：input_image / input_text）=====
 async function callDoubaoResponses(reqBody) {
   const { systemPrompt, templates } = loadPrompts();
@@ -145,8 +182,10 @@ async function callDoubaoResponses(reqBody) {
     ARK_API_KEY === "your_ark_api_key_here";
 
   if (useMock) {
+    const text = mockReply(reqBody, templates);
     return {
-      instruction: mockReply(reqBody, templates),
+      instruction: text,
+      ...inferVisualCues(text, reqBody.mode),
       used_mock: true,
       model: "mock-coach",
     };
@@ -231,6 +270,7 @@ async function callDoubaoResponses(reqBody) {
 
     return {
       instruction,
+      ...inferVisualCues(instruction, reqBody.mode),
       used_mock: false,
       model: chosenModel,
     };
@@ -309,6 +349,66 @@ async function callDoubaoRetouchPlan(reqBody) {
   }
 }
 
+// ===== 4.5 豆包语音大模型 TTS V3（自动尝试 3.0 -> 2.0 -> 1.0 资源集群）=====
+async function synthesizeDoubaoTTS(text) {
+  if (!SPEECH_API_KEY || SPEECH_API_KEY === "your_doubao_speech_api_key_here") {
+    throw new Error("SPEECH_API_KEY not configured");
+  }
+  const cleanText = String(text || "").trim().slice(0, 120);
+  if (!cleanText) throw new Error("Empty text");
+
+  const candidates = [
+    { resourceId: "seed-tts-3.0", speaker: SPEECH_SPEAKER_V3 },
+    { resourceId: "seed-tts-2.0", speaker: SPEECH_SPEAKER_V2 },
+    { resourceId: "volc.service_type.10029", speaker: "zh_female_cancan_mars_bigtts" },
+  ];
+
+  let lastErr = "TTS resource not activated";
+  for (const cand of candidates) {
+    const resp = await fetch("https://openspeech.bytedance.com/api/v3/tts/unidirectional", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Api-Key": SPEECH_API_KEY,
+        "X-Api-Resource-Id": cand.resourceId,
+      },
+      body: JSON.stringify({
+        user: { uid: "ai-photo-coach" },
+        req_params: {
+          text: cleanText,
+          speaker: cand.speaker,
+          audio_params: { format: "mp3", sample_rate: 24000, speech_rate: 5 },
+        },
+      }),
+    });
+
+    if (!resp.ok) {
+      lastErr = `${cand.resourceId} HTTP ${resp.status}`;
+      continue;
+    }
+
+    const raw = await resp.text();
+    const audioBuffers = [];
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      try {
+        const obj = JSON.parse(trimmed);
+        const b64 = obj.data || obj.audio;
+        if (b64) audioBuffers.push(Buffer.from(b64, "base64"));
+      } catch (_) {
+        // ignore non-JSON boundary lines
+      }
+    }
+    if (audioBuffers.length > 0) {
+      return { mp3: Buffer.concat(audioBuffers), resource: cand.resourceId };
+    }
+    lastErr = `${cand.resourceId} returned empty audio`;
+  }
+
+  throw new Error(lastErr);
+}
+
 // ===== 5. HTTP 服务 + 静态资源托管 =====
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -379,7 +479,23 @@ const server = http.createServer(async (req, res) => {
       deep_model: DEEP_MODEL,
       fast_model: ARK_FAST_MODEL,
       ark_configured: Boolean(ARK_API_KEY && ARK_API_KEY !== "your_ark_api_key_here"),
+      speech_configured: Boolean(SPEECH_API_KEY && SPEECH_API_KEY !== "your_doubao_speech_api_key_here"),
     });
+  }
+
+  if (req.method === "POST" && urlPath === "/api/tts") {
+    try {
+      const body = await readJsonBody(req);
+      const { mp3, resource } = await synthesizeDoubaoTTS(body.text);
+      res.writeHead(200, {
+        "Content-Type": "audio/mpeg",
+        "X-TTS-Resource": resource,
+        "Access-Control-Allow-Origin": "*",
+      });
+      return res.end(mp3);
+    } catch (err) {
+      return sendJson(res, 503, { fallback: true, reason: err.message });
+    }
   }
 
   if (req.method === "POST" && urlPath === "/api/analyze") {
