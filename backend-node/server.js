@@ -26,7 +26,8 @@ loadEnv(ENV_PATH);
 const PORT = Number(process.env.PORT || 5173);
 const ARK_API_URL = process.env.ARK_API_URL || "https://ark.cn-beijing.volces.com/api/v3/responses";
 const ARK_API_KEY = process.env.ARK_API_KEY || "";
-const ARK_MODEL = process.env.ARK_MODEL || "doubao-seed-2-0-lite-260428";
+const VISION_MODEL = process.env.VISION_MODEL || process.env.ARK_MODEL || "doubao-seed-2-1-lite-260915";
+const DEEP_MODEL = process.env.DEEP_MODEL || "doubao-seed-2-1-pro-260915";
 const ARK_FAST_MODEL = process.env.ARK_FAST_MODEL || "doubao-seed-2-0-mini-260428";
 const DEFAULT_MOCK_MODE = (process.env.DEFAULT_MOCK_MODE || "false").toLowerCase() === "true";
 
@@ -151,7 +152,13 @@ async function callDoubaoResponses(reqBody) {
     };
   }
 
-  const chosenModel = reqBody.fast_mode ? ARK_FAST_MODEL : ARK_MODEL;
+  const chosenModel = reqBody.model_override
+    ? String(reqBody.model_override)
+    : reqBody.deep_mode
+      ? DEEP_MODEL
+      : reqBody.fast_mode
+        ? ARK_FAST_MODEL
+        : VISION_MODEL;
   const userContent = [];
   const refs = Array.isArray(reqBody.references) ? reqBody.references : [];
 
@@ -183,6 +190,9 @@ async function callDoubaoResponses(reqBody) {
 
   const payload = {
     model: chosenModel,
+    reasoning: { effort: "minimal" },
+    max_output_tokens: reqBody.deep_mode ? 220 : 80,
+    store: false,
     input: [
       {
         role: "system",
@@ -224,6 +234,76 @@ async function callDoubaoResponses(reqBody) {
       used_mock: false,
       model: chosenModel,
     };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const DEFAULT_RETOUCH_PLAN = [
+  { key: "exposure", label: "曝光 +0.3", value: 0.3, reason: "提亮面部与暗部细节" },
+  { key: "warmth", label: "色温偏暖 +12", value: 12, reason: "营造柔和杂志胶片氛围" },
+  { key: "contrast", label: "对比度 +10", value: 10, reason: "增强画面通透与立体感" },
+  { key: "saturation", label: "饱和度 +6", value: 6, reason: "让肤色与层次更自然" },
+];
+
+async function callDoubaoRetouchPlan(reqBody) {
+  const useMock =
+    Boolean(reqBody.mock_mode) ||
+    DEFAULT_MOCK_MODE ||
+    !ARK_API_KEY ||
+    ARK_API_KEY === "your_ark_api_key_here";
+
+  if (useMock) {
+    return { plan: DEFAULT_RETOUCH_PLAN, used_mock: true, model: "mock-retouch" };
+  }
+
+  const chosenModel = reqBody.model_override ? String(reqBody.model_override) : DEEP_MODEL;
+  const sysText =
+    "你是资深时尚杂志后期调色师。请根据照片光线、肤色与氛围，只输出合法 JSON 数组（不要 Markdown 代码块，不要任何多余解释），包含 3~4 项非破坏性基础参数调整。" +
+    "允许的 key：exposure(-1.0~1.0)、warmth(-40~40)、contrast(-30~30)、saturation(-30~30)。" +
+    '格式示例：[{"key":"exposure","label":"曝光 +0.3","value":0.3,"reason":"提亮面部暗部"}]，reason 不超过 12 字。';
+
+  const payload = {
+    model: chosenModel,
+    reasoning: { effort: "minimal" },
+    max_output_tokens: 260,
+    store: false,
+    input: [
+      { role: "system", content: [{ type: "input_text", text: sysText }] },
+      {
+        role: "user",
+        content: [
+          { type: "input_image", image_url: normalizeDataUrl(reqBody.image_base64) },
+          {
+            type: "input_text",
+            text: reqBody.style_hint
+              ? `请按「${reqBody.style_hint}」风格给出可追溯参数调整 JSON 数组。`
+              : "请为这张照片给出 3~4 项高级杂志感基础参数调整 JSON 数组。",
+          },
+        ],
+      },
+    ],
+  };
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  try {
+    const resp = await fetch(ARK_API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${ARK_API_KEY}`,
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    const rawText = await resp.text();
+    if (!resp.ok) throw new Error(`Ark Retouch HTTP ${resp.status}: ${rawText.slice(0, 300)}`);
+    const data = JSON.parse(rawText);
+    const outText = extractResponseText(data).replace(/^```json\s*|\s*```$/g, "").trim();
+    const match = outText.match(/\[[\s\S]*\]/);
+    const plan = match ? JSON.parse(match[0]) : DEFAULT_RETOUCH_PLAN;
+    return { plan, used_mock: false, model: chosenModel };
   } finally {
     clearTimeout(timer);
   }
@@ -295,7 +375,8 @@ const server = http.createServer(async (req, res) => {
     return sendJson(res, 200, {
       status: "ok",
       service: "ai-photo-coach-node",
-      model: ARK_MODEL,
+      vision_model: VISION_MODEL,
+      deep_model: DEEP_MODEL,
       fast_model: ARK_FAST_MODEL,
       ark_configured: Boolean(ARK_API_KEY && ARK_API_KEY !== "your_ark_api_key_here"),
     });
@@ -308,6 +389,17 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, result);
     } catch (err) {
       console.error("[/api/analyze error]", err.message);
+      return sendJson(res, 500, { error: err.message });
+    }
+  }
+
+  if (req.method === "POST" && urlPath === "/api/retouch") {
+    try {
+      const body = await readJsonBody(req);
+      const result = await callDoubaoRetouchPlan(body);
+      return sendJson(res, 200, result);
+    } catch (err) {
+      console.error("[/api/retouch error]", err.message);
       return sendJson(res, 500, { error: err.message });
     }
   }
@@ -326,5 +418,5 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`[AI Photo Coach] Node server running on http://localhost:${PORT}`);
-  console.log(`[AI Photo Coach] Ark model: ${ARK_MODEL} (fast: ${ARK_FAST_MODEL})`);
+  console.log(`[AI Photo Coach] Vision: ${VISION_MODEL} | Deep: ${DEEP_MODEL} | Fast: ${ARK_FAST_MODEL}`);
 });
