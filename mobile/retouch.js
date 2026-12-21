@@ -1,10 +1,10 @@
 const API_BASE = window.location.origin.startsWith("http") ? "" : "http://localhost:5173";
 
 const PARAM_META = {
-  exposure: { name: "曝光", min: -1.0, max: 1.0, step: 0.05, color: "#e8c98a", pos: [-78, -56] },
-  warmth: { name: "色温", min: -40, max: 40, step: 1, color: "#8aa4ff", pos: [54, -44] },
-  contrast: { name: "对比度", min: -30, max: 30, step: 1, color: "#ff9ab5", pos: [-66, 48] },
-  saturation: { name: "饱和度", min: -30, max: 30, step: 1, color: "#7be0a4", pos: [48, 56] },
+  exposure: { agent: "AI-曝光", name: "曝光", min: -1.0, max: 1.0, step: 0.05, color: "#e8c98a", spawn: [0.22, 0.22] },
+  warmth: { agent: "AI-色温", name: "色温", min: -40, max: 40, step: 1, color: "#8aa4ff", spawn: [0.76, 0.24] },
+  contrast: { agent: "AI-对比", name: "对比度", min: -30, max: 30, step: 1, color: "#ff9ab5", spawn: [0.26, 0.62] },
+  saturation: { agent: "AI-色彩", name: "饱和度", min: -30, max: 30, step: 1, color: "#7be0a4", spawn: [0.74, 0.64] },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +15,8 @@ const state = {
   img: new Image(),
   styleHint: "杂志清冷胶片",
   showOriginal: false,
-  items: [], // { key, label, target, current, enabled, reason, color }
+  animId: 0,
+  items: [], // { key, target, current, enabled, reason }
 };
 
 let toastTimer = null;
@@ -38,7 +39,7 @@ function resolveInitialPhoto() {
   return "assets/refs/ref-street.jpg";
 }
 
-// ===== 2. 非破坏性实时参数渲染（Canvas 滤镜 + 冷暖色温叠加）=====
+// ===== 2. 非破坏性实时参数渲染（60fps 与鼠标集群滑轨严格同步）=====
 function renderCanvas() {
   if (!state.img.naturalWidth) return;
   const w = canvas.width;
@@ -63,7 +64,7 @@ function renderCanvas() {
     if (it.key === "saturation") sat = it.current;
   }
 
-  const brightness = Math.max(0.5, 1 + exp * 0.35);
+  const brightness = Math.max(0.5, 1 + exp * 0.36);
   const contrast = Math.max(0.5, 1 + con / 100);
   const saturate = Math.max(0, 1 + sat / 100);
 
@@ -71,11 +72,10 @@ function renderCanvas() {
   ctx.drawImage(state.img, 0, 0, w, h);
   ctx.filter = "none";
 
-  // 冷暖色温层（正值琥珀暖调，负值清冷胶片蓝调）
-  if (Math.abs(warm) > 0.5) {
+  if (Math.abs(warm) > 0.4) {
     ctx.save();
     ctx.globalCompositeOperation = "soft-light";
-    const alpha = Math.min(0.38, (Math.abs(warm) / 40) * 0.34);
+    const alpha = Math.min(0.4, (Math.abs(warm) / 40) * 0.36);
     ctx.fillStyle = warm > 0 ? `rgba(255, 176, 88, ${alpha})` : `rgba(110, 168, 255, ${alpha})`;
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
@@ -87,7 +87,36 @@ function fmtVal(key, v) {
   return Number(v) > 0 ? `+${num}` : num;
 }
 
-// ===== 3. 渲染可追溯清单 UI =====
+function valToPct(meta, val) {
+  const clamped = Math.max(meta.min, Math.min(meta.max, val));
+  return ((clamped - meta.min) / (meta.max - meta.min)) * 100;
+}
+
+// 更新单行滑轨的视觉滑块位置、双向填充条与数值文本
+function updateTrackVisual(idx) {
+  const it = state.items[idx];
+  if (!it) return;
+  const meta = PARAM_META[it.key] || PARAM_META.exposure;
+  const pct = valToPct(meta, it.current);
+  const zeroPct = valToPct(meta, 0);
+
+  const thumb = $(`thumb-${idx}`);
+  const fill = $(`fill-${idx}`);
+  const pval = $(`pval-${idx}`);
+  const sl = document.querySelector(`[data-slide="${idx}"]`);
+
+  if (thumb) thumb.style.left = `${pct}%`;
+  if (fill) {
+    const left = Math.min(zeroPct, pct);
+    const width = Math.abs(pct - zeroPct);
+    fill.style.left = `${left}%`;
+    fill.style.width = `${width}%`;
+  }
+  if (pval) pval.textContent = fmtVal(it.key, it.current);
+  if (sl) sl.value = it.current;
+}
+
+// ===== 3. 渲染定制高精度参数滑轨清单 =====
 function renderPlanList() {
   const list = $("planList");
   list.innerHTML = state.items
@@ -106,11 +135,20 @@ function renderPlanList() {
             <button class="switch ${it.enabled ? "on" : ""}" data-toggle="${idx}" aria-label="开关该项参数"></button>
           </div>
         </div>
-        <input type="range" class="plan-slider" data-slide="${idx}"
-          min="${meta.min}" max="${meta.max}" step="${meta.step}" value="${it.current}" />
+        <div class="track-wrap" id="twrap-${idx}">
+          <div class="track-rail" id="trail-${idx}">
+            <i class="track-zero"></i>
+            <div class="track-fill" id="fill-${idx}"></div>
+            <div class="track-thumb" id="thumb-${idx}"></div>
+          </div>
+          <input type="range" class="plan-slider" data-slide="${idx}"
+            min="${meta.min}" max="${meta.max}" step="${meta.step}" value="${it.current}" />
+        </div>
       </div>`;
     })
     .join("");
+
+  state.items.forEach((_, idx) => updateTrackVisual(idx));
 }
 
 $("planList").addEventListener("click", (e) => {
@@ -133,86 +171,172 @@ $("planList").addEventListener("input", (e) => {
   if (!it) return;
   it.current = Number(sl.value);
   it.enabled = true;
-  $(`pval-${idx}`).textContent = fmtVal(it.key, it.current);
   $(`pitem-${idx}`).classList.remove("off");
   $(`pitem-${idx}`).querySelector(".switch").classList.add("on");
+  updateTrackVisual(idx);
   renderCanvas();
 });
 
-// ===== 4. 多彩色光标同步拖动动画（纯前端由同一份清单驱动，画面实时同步变化！）=====
-function playMultiCursorAnimation() {
+// ===== 4. AI 鼠标集群协同拉滑条核心引擎 =====
+// 读取第 idx 根滑轨在给定数值 val 时，滑块圆心在 #appRoot 坐标系下的精确像素坐标 (x, y)
+function getThumbCoordsInApp(idx, val) {
+  const appRect = $("appRoot").getBoundingClientRect();
+  const rail = $(`trail-${idx}`);
+  const it = state.items[idx];
+  const meta = PARAM_META[it.key] || PARAM_META.exposure;
+  if (!rail) return { x: appRect.width / 2, y: appRect.height * 0.7, appW: appRect.width };
+  const r = rail.getBoundingClientRect();
+  const pct = valToPct(meta, val) / 100;
+  return {
+    x: r.left - appRect.left + r.width * pct,
+    y: r.top - appRect.top + r.height / 2,
+    appW: appRect.width,
+  };
+}
+
+function easeOutCubic(t) {
+  return 1 - Math.pow(1 - t, 3);
+}
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function playCursorSwarmOnSliders() {
+  const runId = ++state.animId;
   const layer = $("cursorLayer");
+  const hud = $("swarmHud");
+  const hudTxt = $("swarmText");
   layer.innerHTML = "";
 
-  const cursorEls = state.items.map((it, idx) => {
+  if (state.items.length === 0) return;
+
+  const appRect = $("appRoot").getBoundingClientRect();
+  const photoRect = $("photoBox").getBoundingClientRect();
+
+  // 先把所有参数归零，准备让 AI 鼠标集群从 0 位置真实拉到目标值
+  state.items.forEach((it, idx) => {
+    it.current = 0;
+    it.enabled = true;
+    updateTrackVisual(idx);
+  });
+  renderCanvas();
+
+  hud.classList.add("running");
+  hudTxt.textContent = `AI 鼠标集群协同拉轨中 · ${state.items.length} 线程`;
+
+  // 创建 4 个带独立署名的矢量鼠标指针（尖端在 SVG (2,2)，对准滑块圆心）
+  const agents = state.items.map((it, idx) => {
     const meta = PARAM_META[it.key] || PARAM_META.exposure;
+    const startX = photoRect.left - appRect.left + photoRect.width * meta.spawn[0];
+    const startY = photoRect.top - appRect.top + photoRect.height * meta.spawn[1];
+
     const el = document.createElement("div");
     el.className = "ai-cursor";
     el.style.setProperty("--cc", meta.color);
-    el.style.setProperty("--cx", "0px");
-    el.style.setProperty("--cy", "0px");
+    el.style.setProperty("--x", `${startX}px`);
+    el.style.setProperty("--y", `${startY}px`);
     el.innerHTML = `
-      <svg viewBox="0 0 24 24" fill="${meta.color}" stroke="#0a0b0f" stroke-width="1.6">
-        <path d="M4 3l16 7.5-7.2 2.1L10.5 20z"/>
+      <svg class="cursor-ptr" viewBox="0 0 24 24" fill="${meta.color}" stroke="#0a0b0f" stroke-width="1.8" stroke-linejoin="round">
+        <path d="M2 2l17 6.8-7.6 2.5L8.8 19z"/>
       </svg>
-      <span class="ai-cursor-tag" id="ctag-${idx}">${meta.name} 0</span>`;
+      <span class="ai-cursor-tag" id="ctag-${idx}">${meta.agent} · 准备</span>`;
     layer.appendChild(el);
+    requestAnimationFrame(() => el.classList.add("show"));
 
-    // 飞向各自负责区域
-    requestAnimationFrame(() => {
-      el.style.setProperty("--cx", `${meta.pos[0]}px`);
-      el.style.setProperty("--cy", `${meta.pos[1]}px`);
-    });
-    return { el, meta, idx };
+    // 每个 Agent 略微错峰 70ms，呈现出真实的集群协同节奏感而非死板机械同步
+    return {
+      el,
+      idx,
+      it,
+      meta,
+      startX,
+      startY,
+      delay: idx * 75,
+    };
   });
 
-  state.items.forEach((_, idx) => {
-    const card = $(`pitem-${idx}`);
-    if (card) card.classList.add("active-drag");
-  });
-
+  const FLY_MS = 560;   // 阶段 1：从照片观察点俯冲飞向各自滑轨的 0 点滑块
+  const LOCK_MS = 180;  // 阶段 2：针尖扣住滑块下压锁定
+  const DRAG_MS = 1380; // 阶段 3：紧扣滑块水平拖动到目标参数，画面同步实时调色
+  const HOLD_MS = 650;  // 阶段 4：完成展示后优雅退场
   const t0 = performance.now();
-  const dur = 1500;
 
-  function step(now) {
-    const p = Math.min(1, (now - t0) / dur);
-    const ease = 1 - Math.pow(1 - p, 3);
+  function tick(now) {
+    if (runId !== state.animId) return;
+    let allDone = true;
 
-    state.items.forEach((it, idx) => {
-      it.current = it.target * ease;
-      const meta = PARAM_META[it.key] || PARAM_META.exposure;
-      const dragOffset = ease * 36;
-      cursorEls[idx].el.style.setProperty("--cx", `${meta.pos[0] + dragOffset}px`);
+    for (const ag of agents) {
+      const elapsed = now - t0 - ag.delay;
+      const card = $(`pitem-${ag.idx}`);
+      const ctag = $(`ctag-${ag.idx}`);
+      const zeroPos = getThumbCoordsInApp(ag.idx, 0);
 
-      const ctag = $(`ctag-${idx}`);
-      if (ctag) ctag.textContent = `${meta.name} ${fmtVal(it.key, it.current)}`;
-      const pval = $(`pval-${idx}`);
-      if (pval) pval.textContent = fmtVal(it.key, it.current);
-      const sl = document.querySelector(`[data-slide="${idx}"]`);
-      if (sl) sl.value = it.current;
-    });
+      if (elapsed < 0) {
+        allDone = false;
+        continue;
+      }
+
+      if (elapsed < FLY_MS) {
+        // 阶段 1：带微弧度贝塞尔轨迹飞向滑轨 0 点滑块
+        allDone = false;
+        const p = easeOutCubic(elapsed / FLY_MS);
+        const arcX = Math.sin(p * Math.PI) * (ag.idx % 2 === 0 ? -24 : 24);
+        const x = ag.startX + (zeroPos.x - ag.startX) * p + arcX;
+        const y = ag.startY + (zeroPos.y - ag.startY) * p;
+        ag.el.style.setProperty("--x", `${x.toFixed(1)}px`);
+        ag.el.style.setProperty("--y", `${y.toFixed(1)}px`);
+        ag.el.classList.toggle("flip-left", x > zeroPos.appW - 125);
+      } else if (elapsed < FLY_MS + LOCK_MS) {
+        // 阶段 2：精准吸附在滑块圆心，按下锁定
+        allDone = false;
+        ag.el.style.setProperty("--x", `${zeroPos.x.toFixed(1)}px`);
+        ag.el.style.setProperty("--y", `${zeroPos.y.toFixed(1)}px`);
+        ag.el.classList.add("pressing");
+        if (card) card.classList.add("active-drag");
+        if (ctag) ctag.textContent = `${ag.meta.agent} · 0`;
+      } else if (elapsed < FLY_MS + LOCK_MS + DRAG_MS) {
+        // 阶段 3：真实拉动滑块！鼠标坐标与滑块圆心 1:1 咬合移动
+        allDone = false;
+        const dp = easeInOutCubic((elapsed - FLY_MS - LOCK_MS) / DRAG_MS);
+        ag.it.current = ag.it.target * dp;
+        updateTrackVisual(ag.idx);
+
+        const curPos = getThumbCoordsInApp(ag.idx, ag.it.current);
+        ag.el.style.setProperty("--x", `${curPos.x.toFixed(1)}px`);
+        ag.el.style.setProperty("--y", `${curPos.y.toFixed(1)}px`);
+        ag.el.classList.toggle("flip-left", curPos.x > curPos.appW - 125);
+        if (ctag) ctag.textContent = `${ag.meta.name} ${fmtVal(ag.it.key, ag.it.current)}`;
+      } else if (elapsed < FLY_MS + LOCK_MS + DRAG_MS + HOLD_MS) {
+        // 阶段 4：拉到位松开按键，短暂停留展示成果
+        allDone = false;
+        ag.it.current = ag.it.target;
+        updateTrackVisual(ag.idx);
+        const endPos = getThumbCoordsInApp(ag.idx, ag.it.target);
+        ag.el.style.setProperty("--x", `${endPos.x.toFixed(1)}px`);
+        ag.el.style.setProperty("--y", `${endPos.y.toFixed(1)}px`);
+        ag.el.classList.remove("pressing");
+        if (card) card.classList.remove("active-drag");
+        if (ctag) ctag.textContent = `✓ ${ag.meta.name} ${fmtVal(ag.it.key, ag.it.target)}`;
+      } else {
+        ag.el.classList.remove("show", "pressing");
+        if (card) card.classList.remove("active-drag");
+      }
+    }
 
     renderCanvas();
 
-    if (p < 1) {
-      requestAnimationFrame(step);
+    if (!allDone) {
+      requestAnimationFrame(tick);
     } else {
-      state.items.forEach((it, idx) => {
-        it.current = it.target;
-        const card = $(`pitem-${idx}`);
-        if (card) card.classList.remove("active-drag");
-      });
-      renderCanvas();
-      setTimeout(() => {
-        cursorEls.forEach((c) => { c.el.style.opacity = "0"; });
-      }, 950);
+      hud.classList.remove("running");
+      hudTxt.textContent = `集群调色完成 · 可手动拉轨微调`;
     }
   }
 
-  setTimeout(() => requestAnimationFrame(step), 320);
+  requestAnimationFrame(tick);
 }
 
-// ===== 5. 调用豆包 2.1-Pro 生成可追溯参数清单 + 豆包真人语音总结 =====
+// ===== 5. 调用豆包 2.1-Pro 生成可追溯参数清单 + 豆包真人语音播报 =====
 async function speakSummary(text) {
   try {
     const r = await fetch(`${API_BASE}/api/tts`, {
@@ -231,9 +355,10 @@ async function speakSummary(text) {
 
 async function runAiRetouch() {
   $("runAiBtn").disabled = true;
-  $("planTitle").textContent = `豆包 2.1-Pro 正在定制「${state.styleHint}」清单...`;
+  $("swarmHud").classList.add("running");
+  $("swarmText").textContent = "豆包 2.1-Pro 分析光影中...";
+  $("planTitle").textContent = `正在定制「${state.styleHint}」集群调色方案...`;
 
-  // 将当前原图缩放到 640px 发给后端分析，速度快不占带宽
   const tmp = document.createElement("canvas");
   const scale = Math.min(1, 640 / (state.img.naturalWidth || 640));
   tmp.width = Math.round((state.img.naturalWidth || 640) * scale);
@@ -242,7 +367,7 @@ async function runAiRetouch() {
   const b64 = tmp.toDataURL("image/jpeg", 0.75);
 
   let plan = null;
-  let modelName = "doubao-seed-2-1-pro";
+  let modelName = "豆包 2.1-Pro";
   try {
     const resp = await fetch(`${API_BASE}/api/retouch`, {
       method: "POST",
@@ -252,15 +377,15 @@ async function runAiRetouch() {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     plan = data.plan;
-    modelName = data.used_mock ? "预设清单" : "豆包 2.1-Pro";
+    modelName = data.used_mock ? "预设集群" : "豆包 2.1-Pro";
   } catch (_) {
     plan = [
       { key: "exposure", value: 0.25, reason: "提亮面部通透感" },
-      { key: "warmth", value: -10, reason: "注入清冷胶片感" },
-      { key: "contrast", value: 9, reason: "拉开光影立体度" },
-      { key: "saturation", value: -8, reason: "克制色彩更高级" },
+      { key: "warmth", value: -12, reason: "注入清冷胶片感" },
+      { key: "contrast", value: 11, reason: "拉开光影立体度" },
+      { key: "saturation", value: -9, reason: "克制色彩更高级" },
     ];
-    modelName = "本地预设";
+    modelName = "预设集群";
   }
 
   state.items = (plan || [])
@@ -276,12 +401,13 @@ async function runAiRetouch() {
   $("planTitle").textContent = `${modelName} · 「${state.styleHint}」可追溯清单`;
   renderPlanList();
   renderCanvas();
-  playMultiCursorAnimation();
-  speakSummary(`已按${state.styleHint}完成四项调色，每一步都可以在下方开关对比。`);
+  // 等 DOM 布局就绪后立即派发 4 路 AI 鼠标飞向滑块并拉动滑条
+  requestAnimationFrame(() => playCursorSwarmOnSliders());
+  speakSummary(`AI鼠标集群正在为你拉动四项${state.styleHint}参数。`);
   $("runAiBtn").disabled = false;
 }
 
-// ===== 6. 交互绑定：风格切换 / 按住看原图 / 全部归零 / 保存成片 =====
+// ===== 6. 交互绑定：风格切换 / 按住对比原图 / 全部归零 / 保存成片 =====
 $("styleChips").addEventListener("click", (e) => {
   const btn = e.target.closest(".s-chip");
   if (!btn) return;
@@ -291,7 +417,14 @@ $("styleChips").addEventListener("click", (e) => {
   runAiRetouch();
 });
 
-$("runAiBtn").addEventListener("click", runAiRetouch);
+$("runAiBtn").addEventListener("click", () => {
+  // 如果已有方案，直接重演鼠标集群拉滑条动画（0 等待，极度丝滑！）；长按或换风格才重新请求模型
+  if (state.items.length > 0) {
+    playCursorSwarmOnSliders();
+  } else {
+    runAiRetouch();
+  }
+});
 
 const setOrig = (flag) => {
   state.showOriginal = flag;
@@ -304,10 +437,16 @@ $("compareBtn").addEventListener("pointerleave", () => setOrig(false));
 $("compareBtn").addEventListener("pointercancel", () => setOrig(false));
 
 $("resetBtn").addEventListener("click", () => {
-  state.items.forEach((it) => { it.current = 0; });
-  renderPlanList();
+  state.animId++;
+  $("cursorLayer").innerHTML = "";
+  $("swarmHud").classList.remove("running");
+  $("swarmText").textContent = "参数已归零 · 点「集群调色」重演";
+  state.items.forEach((it, idx) => {
+    it.current = 0;
+    updateTrackVisual(idx);
+  });
   renderCanvas();
-  toast("参数已全部归零");
+  toast("所有滑轨已归零");
 });
 
 $("saveBtn").addEventListener("click", () => {
@@ -330,11 +469,10 @@ $("saveBtn").addEventListener("click", () => {
   });
   try { localStorage.setItem("apc_drafts", JSON.stringify(drafts.slice(0, 12))); } catch (_) {}
 
-  toast("已保存到草稿箱与相册 ✨");
-  setTimeout(() => { location.href = "index.html"; }, 900);
+  toast("成片已存入草稿箱 ✨");
+  setTimeout(() => { location.href = "index.html"; }, 850);
 });
 
-// 初始化画布并自动开始一次多光标调色表演
 state.img.crossOrigin = "anonymous";
 state.img.onload = () => {
   const maxSide = 960;

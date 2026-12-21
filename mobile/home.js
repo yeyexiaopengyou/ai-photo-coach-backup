@@ -491,7 +491,6 @@ function renderDraftSheet() {
       (d) => `
       <div class="draft-card" data-id="${d.id}">
         <img src="${d.photo || d.thumb}" alt="${d.title || "草稿"}" class="draft-open" />
-        <button class="draft-del" data-del="${d.id}" title="删除">✕</button>
         <div class="draft-meta">
           <div class="draft-meta-top">
             <span>${d.title || "随手抓拍"}</span>
@@ -500,6 +499,7 @@ function renderDraftSheet() {
           <div class="draft-btns">
             <button class="draft-btn gold" data-retouch="${d.id}">🪄 调色</button>
             <button class="draft-btn" data-dl="${d.id}">⬇ 保存</button>
+            <button class="draft-btn del" data-del="${d.id}">🗑 删除</button>
           </div>
         </div>
       </div>`
@@ -523,14 +523,73 @@ $("draftMask").addEventListener("click", (e) => {
   if (e.target === $("draftMask")) closeDraftSheet();
 });
 
+/* ----- 删除：二次确认 + 动画移除 + 可撤销 ----- */
+let undoSnapshot = null;
+let undoTimer = null;
+function showUndo(text) {
+  $("undoText").textContent = text;
+  $("undoBar").classList.add("show");
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => $("undoBar").classList.remove("show"), 5000);
+}
+$("undoBtn").addEventListener("click", () => {
+  if (!undoSnapshot) return;
+  saveDrafts(undoSnapshot);
+  undoSnapshot = null;
+  $("undoBar").classList.remove("show");
+  renderDrafts(false);
+  renderDraftSheet();
+  toast("已恢复");
+});
+
+function resetConfirmButtons() {
+  document.querySelectorAll(".draft-btn.del.confirm").forEach((b) => {
+    b.classList.remove("confirm");
+    b.textContent = "🗑 删除";
+  });
+}
+
+$("clearAllBtn").addEventListener("click", () => {
+  const btn = $("clearAllBtn");
+  if (getDrafts().length === 0) { toast("草稿箱已经是空的"); return; }
+  if (!btn.classList.contains("confirm")) {
+    btn.classList.add("confirm");
+    btn.textContent = "确认清空";
+    setTimeout(() => { btn.classList.remove("confirm"); btn.textContent = "清空"; }, 2600);
+    return;
+  }
+  btn.classList.remove("confirm");
+  btn.textContent = "清空";
+  undoSnapshot = getDrafts();
+  saveDrafts([]);
+  renderDrafts(false);
+  renderDraftSheet();
+  showUndo("已清空草稿箱");
+});
+
 $("draftGrid").addEventListener("click", (e) => {
   const delBtn = e.target.closest("[data-del]");
   if (delBtn) {
+    buzz(8);
+    if (!delBtn.classList.contains("confirm")) {
+      resetConfirmButtons();
+      delBtn.classList.add("confirm");
+      delBtn.textContent = "确认删除";
+      setTimeout(() => {
+        if (delBtn.isConnected) { delBtn.classList.remove("confirm"); delBtn.textContent = "🗑 删除"; }
+      }, 2600);
+      return;
+    }
     const id = delBtn.dataset.del;
-    saveDrafts(getDrafts().filter((d) => d.id !== id));
-    renderDrafts(false);
-    renderDraftSheet();
-    toast("已从草稿箱移除");
+    undoSnapshot = getDrafts();
+    saveDrafts(undoSnapshot.filter((d) => d.id !== id));
+    const card = delBtn.closest(".draft-card");
+    if (card) card.classList.add("removing");
+    setTimeout(() => {
+      renderDrafts(false);
+      renderDraftSheet();
+      showUndo("已删除 1 张");
+    }, 330);
     return;
   }
 

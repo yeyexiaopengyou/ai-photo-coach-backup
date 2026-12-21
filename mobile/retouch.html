@@ -4,55 +4,65 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0a0b0f" />
-  <title>AI 拍照搭子 · 多光标可追溯修图</title>
+  <title>AI 拍照搭子 · AI 鼠标集群修图</title>
   <link rel="stylesheet" href="retouch.css" />
 </head>
 <body>
-  <div class="app">
+  <div class="app" id="appRoot">
     <header class="top-bar">
       <a href="index.html" class="nav-pill" title="返回首页">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
       </a>
       <div class="top-title">
-        <span class="eyebrow">TRACEABLE COLOR STUDIO</span>
-        <h1>AI 多光标调色</h1>
+        <span class="eyebrow">AI CURSOR SWARM STUDIO</span>
+        <h1>AI 鼠标集群修图</h1>
       </div>
       <button class="save-pill" id="saveBtn">保存成片</button>
     </header>
 
-    <!-- 照片画布 + 多彩色光标透明表演层 -->
+    <!-- 照片实时渲染画布 -->
     <section class="stage-wrap">
       <div class="photo-box" id="photoBox">
         <canvas id="photoCanvas"></canvas>
-        <!-- 多彩色协同光标透明叠加层 -->
-        <div class="cursor-layer" id="cursorLayer"></div>
-        <span class="orig-badge hidden" id="origBadge">原图对比</span>
-        <button class="compare-btn" id="compareBtn">按住看原图</button>
+
+        <!-- 集群工作状态 HUD -->
+        <div class="swarm-hud" id="swarmHud">
+          <span class="swarm-dots">
+            <i style="--c:#e8c98a"></i><i style="--c:#8aa4ff"></i><i style="--c:#ff9ab5"></i><i style="--c:#7be0a4"></i>
+          </span>
+          <span id="swarmText">4 路 AI 鼠标就绪</span>
+        </div>
+
+        <span class="orig-badge hidden" id="origBadge">原图未调色</span>
+        <button class="compare-btn" id="compareBtn">按住对比原图</button>
       </div>
     </section>
 
-    <!-- 杂志风格选择 + 一键重演动画 -->
+    <!-- 杂志风格选择 + 集群重演按钮 -->
     <section class="style-bar">
       <div class="style-chips" id="styleChips">
-        <button class="s-chip active" data-style="杂志清冷胶片">杂志清冷胶片</button>
+        <button class="s-chip active" data-style="杂志清冷胶片">清冷胶片</button>
         <button class="s-chip" data-style="新中式暖金光影">新中式暖金</button>
-        <button class="s-chip" data-style="芭莎黑白高反差">芭莎高反差</button>
+        <button class="s-chip" data-style="芭莎高反差大片">芭莎高反差</button>
         <button class="s-chip" data-style="港风冷暖霓虹">港风霓虹</button>
       </div>
-      <button class="run-ai-btn" id="runAiBtn">✨ AI 重新调色</button>
+      <button class="run-ai-btn" id="runAiBtn">✨ 集群调色</button>
     </section>
 
-    <!-- 可追溯参数调整清单（逐项开关 / 微调 / 原因复盘） -->
+    <!-- 可追溯参数滑轨区（AI 鼠标集群真实落点与拖动目标） -->
     <section class="plan-section">
       <div class="plan-head">
         <div>
-          <h2 id="planTitle">豆包 2.1-Pro 正在分析光影与肤色...</h2>
-          <p class="plan-sub">不重绘原图 · 每一步参数公开可开关微调，帮你积累审美</p>
+          <h2 id="planTitle">豆包 2.1-Pro 正在生成调色方案...</h2>
+          <p class="plan-sub">AI 鼠标集群直接拉动下方滑轨 · 可随时手动微调或单项开关</p>
         </div>
         <button class="reset-btn" id="resetBtn">全部归零</button>
       </div>
       <div class="plan-list" id="planList"></div>
     </section>
+
+    <!-- 全屏透明 AI 鼠标集群层（跨照片飞入下方滑轨并精准扣住滑块拖动） -->
+    <div class="cursor-layer" id="cursorLayer" aria-hidden="true"></div>
 
     <div class="toast" id="toast"></div>
   </div>
