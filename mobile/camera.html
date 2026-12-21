@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>AI 拍照搭子 · AI Photo Coach</title>
   <link rel="stylesheet" href="style.css" />
+  <style>
+    /* 从首页光圈转场进入：相机页淡入 */
+    body { animation: camIn 0.55s ease both; }
+    @keyframes camIn { from { opacity: 0; filter: blur(8px); } to { opacity: 1; filter: blur(0); } }
+  </style>
 </head>
 <body>
   <div class="app">

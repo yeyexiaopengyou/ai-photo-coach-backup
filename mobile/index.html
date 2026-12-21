@@ -2,57 +2,98 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0b0f" />
   <title>AI 拍照搭子 · 首页</title>
   <link rel="stylesheet" href="home.css" />
 </head>
 <body>
-  <div class="app">
-    <div class="scroll">
+  <div class="app" id="app">
+    <!-- 氛围背景：缓慢漂移的光斑 + 胶片颗粒 -->
+    <div class="bg" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i></div>
+    <div class="grain" aria-hidden="true"></div>
 
-      <!-- 桌宠问候栏 -->
-      <header class="pet-bar">
-        <div class="pet-avatar" id="petAvatar" title="点我换个搭子形象">🐱</div>
-        <div class="pet-bubble" id="petBubble">今天想拍点什么？我给你当摄影副驾~</div>
-        <button class="icon-btn" id="petVoiceBtn" title="语音播报开关">🔊</button>
+    <div class="scroll" id="scroll">
+      <!-- 顶栏：品牌 + 桌宠 -->
+      <header class="top reveal" style="--d:0">
+        <div class="mark"><span class="mark-dot"></span>PHOTO&nbsp;COACH</div>
+        <button class="pet" id="pet" aria-label="切换搭子形象">
+          <span class="pet-face" id="petFace">🐱</span>
+          <span class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i></span>
+        </button>
       </header>
 
-      <!-- 两大主入口 -->
-      <section class="hero">
-        <a class="hero-card hero-shoot" href="camera.html" id="shootCard">
-          <div class="hero-icon">📷</div>
-          <div class="hero-title">AI 实时跟拍</div>
-          <div class="hero-sub">语音对话 · 实时构图指导</div>
-        </a>
-        <button class="hero-card hero-retouch" id="retouchCard">
-          <div class="hero-icon">🪄</div>
-          <div class="hero-title">导入修图</div>
-          <div class="hero-sub">多光标同步调色 · 参数可追溯</div>
-        </button>
-        <input type="file" id="retouchInput" accept="image/*" hidden />
+      <!-- 问候 -->
+      <section class="greet reveal" style="--d:1">
+        <p class="eyebrow" id="eyebrow">GOOD AFTERNOON</p>
+        <h1>今天，<br />想拍点<em>什么</em>？</h1>
+        <p class="pet-line"><span id="petLine"></span><b class="caret"></b></p>
       </section>
 
-      <!-- 草稿箱横条 -->
-      <section class="block">
-        <div class="block-head">
-          <h2>最近草稿</h2>
-          <span class="muted" id="draftCount">0 个</span>
+      <!-- 主入口：会「演示」产品的取景框 -->
+      <a class="finder reveal" id="finder" href="camera.html" style="--d:2" data-state="0" aria-label="AI 实时跟拍">
+        <div class="scene">
+          <i class="blob"></i>
+          <div class="stage" id="stage">
+            <div class="subject"></div>
+            <div class="ring"></div>
+          </div>
         </div>
-        <div class="draft-row" id="draftRow">
-          <div class="draft-empty">还没有草稿，拍一张或导入一张图试试</div>
+        <div class="thirds"></div>
+        <i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br brr"></i>
+        <div class="flash" id="flash"></div>
+
+        <div class="tip">
+          <span class="mini-wave"><i></i><i></i><i></i></span>
+          <span class="tip-text" id="tipText">主体左移半步</span>
+        </div>
+        <div class="live"><span></span>LIVE</div>
+
+        <div class="finder-foot">
+          <div>
+            <h2>AI 实时跟拍</h2>
+            <p>开口就问，它看着画面回答你</p>
+          </div>
+          <span class="go" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </span>
+        </div>
+      </a>
+
+      <!-- 次入口：修图 + 草稿 -->
+      <section class="duo reveal" style="--d:3">
+        <button class="tile retouch" id="retouchCard">
+          <div class="mini-sliders" aria-hidden="true">
+            <div class="ms"><em>曝光</em><span><b style="--c:#e8c98a;--t:4.2s"></b></span></div>
+            <div class="ms"><em>色温</em><span><b style="--c:#8aa4ff;--t:5.1s"></b></span></div>
+            <div class="ms"><em>对比</em><span><b style="--c:#ff9ab5;--t:3.6s"></b></span></div>
+          </div>
+          <div class="tile-txt"><h3>导入修图</h3><p>多光标同步调色</p></div>
+        </button>
+        <input type="file" id="retouchInput" accept="image/*" hidden />
+
+        <div class="tile drafts" id="draftTile">
+          <div class="draft-top">
+            <div class="count" id="draftCount">0</div>
+            <div class="stack" id="draftStack"></div>
+          </div>
+          <div class="tile-txt"><h3>草稿箱</h3><p id="draftHint">拍一张就会出现在这</p></div>
         </div>
       </section>
 
       <!-- 参考灵感库 -->
-      <section class="block">
+      <section class="block reveal" style="--d:4">
         <div class="block-head">
-          <h2>参考灵感库</h2>
+          <div>
+            <h2>参考灵感库</h2>
+            <p class="hint">点选 1 张可「一键复刻」，2~3 张可拆解构图 / 光影</p>
+          </div>
           <label class="upload-chip">
-            + 上传参考图
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>上传
             <input type="file" id="refUploadInput" accept="image/*" multiple hidden />
           </label>
         </div>
-        <p class="hint">选 1 张可「一键复刻」，选 2~3 张可按构图 / 光影 / 姿势 / 景别拆解</p>
+        <div class="chips" id="chips"></div>
         <div class="waterfall" id="waterfall"></div>
       </section>
 
@@ -60,24 +101,35 @@
     </div>
 
     <!-- 选中参考图后的浮动操作条 -->
-    <div class="select-bar hidden" id="selectBar">
-      <div class="select-info" id="selectInfo">已选 0 张</div>
-      <button class="select-clear" id="selectClear">清空</button>
-      <button class="select-go" id="selectGo">去拍摄</button>
+    <div class="select-bar" id="selectBar">
+      <div class="thumbs" id="selectThumbs"></div>
+      <div class="select-info">
+        <b id="selectTitle">已选 1 张</b>
+        <span id="selectSub">可一键复刻</span>
+      </div>
+      <button class="select-clear" id="selectClear" aria-label="清空">清空</button>
+      <button class="select-go" id="selectGo"><span id="selectGoText">一键复刻开拍</span></button>
     </div>
 
-    <!-- 底部导航：首页 | 拍摄 | 我的 -->
+    <!-- 底部悬浮导航 -->
     <nav class="tab-bar">
       <a class="tab active" href="index.html">
-        <span class="tab-ico">🏠</span><span>首页</span>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>
+        <span>首页</span>
       </a>
-      <a class="tab-shoot" href="camera.html" aria-label="开始拍摄">📷</a>
+      <a class="shutter" id="shutter" href="camera.html" aria-label="开始拍摄">
+        <span class="shutter-core">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.4"/></svg>
+        </span>
+      </a>
       <button class="tab" id="tabMine">
-        <span class="tab-ico">👤</span><span>我的</span>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/></svg>
+        <span>我的</span>
       </button>
     </nav>
 
-    <div class="toast hidden" id="toast"></div>
+    <div class="toast" id="toast"></div>
+    <div class="iris" id="iris"></div>
   </div>
 
   <script src="home.js"></script>
