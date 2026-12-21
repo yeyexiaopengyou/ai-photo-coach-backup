@@ -195,39 +195,76 @@ function irisTo(url, x, y, fallbackEl) {
 // 从相机返回（bfcache）时复位转场层
 window.addEventListener("pageshow", () => { $("iris").innerHTML = ""; });
 
-/* ---------- 灵感库 ---------- */
-function makePlaceholder(item) {
-  const w = 300;
-  const h = item.h;
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">` +
-    `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${item.c1}"/><stop offset="1" stop-color="${item.c2}"/></linearGradient>` +
-    `<filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="22"/></filter>` +
-    `<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity=".06"/></linearGradient></defs>` +
-    `<rect width="100%" height="100%" fill="url(#g)"/>` +
-    `<g filter="url(#b)"><circle cx="${w * 0.18}" cy="${h * 0.22}" r="${w * 0.2}" fill="${item.c3}" opacity=".7"/>` +
-    `<circle cx="${w * 0.85}" cy="${h * 0.78}" r="${w * 0.22}" fill="${item.c3}" opacity=".45"/></g>` +
-    `<circle cx="${w * 0.6}" cy="${h * 0.38}" r="${h * 0.105}" fill="url(#s)"/>` +
-    `<path d="M${w * 0.6 - w * 0.14} ${h} V${h * 0.62} Q${w * 0.6 - w * 0.14} ${h * 0.5} ${w * 0.6} ${h * 0.5} Q${w * 0.6 + w * 0.14} ${h * 0.5} ${w * 0.6 + w * 0.14} ${h * 0.62} V${h}Z" fill="url(#s)"/>` +
-    `</svg>`;
-  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-}
-
-// 之后换真实样张：放进 mobile/assets/refs/ 并把 src 指向路径即可
+/* ---------- 杂志灵感库（中国杂志摄影风原创样张） ---------- */
 const BUILTIN_REFS = [
-  { title: "咖啡馆 · 侧窗光", tag: "自然光", h: 224, c1: "#2b2118", c2: "#a8744a", c3: "#f2c27c" },
-  { title: "街拍 · 低机位显腿长", tag: "街拍", h: 286, c1: "#10202c", c2: "#3b6f86", c3: "#7fc4d9" },
-  { title: "落日逆光 · 剪影", tag: "自然光", h: 244, c1: "#2a1620", c2: "#c4573f", c3: "#ffb36b" },
-  { title: "极简白墙 · 三分构图", tag: "人像", h: 204, c1: "#2a2d36", c2: "#9aa3b8", c3: "#e7ecf8" },
-  { title: "夜景霓虹 · 半身", tag: "夜景", h: 274, c1: "#120a24", c2: "#5a2a8a", c3: "#ff5fa8" },
-  { title: "草地 · 自然光全身", tag: "自然光", h: 234, c1: "#10200f", c2: "#4c7a3c", c3: "#c7e58a" },
-  { title: "雨夜街角 · 倒影", tag: "夜景", h: 252, c1: "#0b1220", c2: "#2b4a7a", c3: "#6fa8ff" },
-  { title: "窗边侧脸 · 柔光", tag: "人像", h: 218, c1: "#241c1a", c2: "#8a6a58", c3: "#ffd9b8" },
+  {
+    issue: "NO.01",
+    en: "BAZAAR LIGHT",
+    title: "新中式茶室 · 窗格光影",
+    tag: "自然光",
+    presetTags: ["光影", "构图"],
+    h: 236,
+    src: "assets/refs/ref-window.jpg",
+  },
+  {
+    issue: "NO.02",
+    en: "VOGUE STREET",
+    title: "都市摩登 · 低机位仰拍",
+    tag: "街拍",
+    presetTags: ["景别", "姿势"],
+    h: 274,
+    src: "assets/refs/ref-street.jpg",
+  },
+  {
+    issue: "NO.03",
+    en: "GOLDEN HOUR",
+    title: "滨江暮色 · 落日侧逆光",
+    tag: "自然光",
+    presetTags: ["光影", "姿势"],
+    h: 252,
+    src: "assets/refs/ref-sunset.jpg",
+  },
+  {
+    issue: "NO.04",
+    en: "T MINIMAL",
+    title: "留白极简 · 建筑线条",
+    tag: "人像",
+    presetTags: ["构图", "景别"],
+    h: 222,
+    src: "assets/refs/ref-minimal.jpg",
+  },
+  {
+    issue: "NO.05",
+    en: "NEO NOIR",
+    title: "夜色港风 · 冷暖霓虹",
+    tag: "夜景",
+    presetTags: ["光影", "景别"],
+    h: 266,
+    src: "assets/refs/ref-night.jpg",
+  },
+  {
+    issue: "NO.06",
+    en: "SUZHOU FILM",
+    title: "新中式庭院 · 竹影柔光",
+    tag: "人像",
+    presetTags: ["构图", "姿势"],
+    h: 240,
+    src: "assets/refs/ref-courtyard.jpg",
+  },
 ];
-const TAGS = ["全部", "人像", "街拍", "夜景", "自然光"];
+const TAGS = ["全部", "自然光", "人像", "街拍", "夜景"];
 
 const state = {
-  refs: BUILTIN_REFS.map((r, i) => ({ id: `builtin-${i}`, title: r.title, tag: r.tag, h: r.h, src: makePlaceholder(r) })),
+  refs: BUILTIN_REFS.map((r, i) => ({
+    id: `builtin-${i}`,
+    issue: r.issue,
+    en: r.en,
+    title: r.title,
+    tag: r.tag,
+    presetTags: r.presetTags,
+    h: r.h,
+    src: r.src,
+  })),
   selected: [],
   filter: "全部",
 };
@@ -266,9 +303,17 @@ function renderWaterfall() {
     item.className = "ref-item";
     item.dataset.id = ref.id;
     item.style.setProperty("--i", String(i % 6));
+    item.style.setProperty("--h", `${ref.h || 240}px`);
+    const miniTags = (ref.presetTags || ["构图"]).map((t) => `<i>${t}</i>`).join("");
     item.innerHTML =
       `<img src="${ref.src}" alt="${ref.title}" loading="lazy" />` +
-      `<div class="ref-badge"></div><div class="ref-caption">${ref.title}</div>`;
+      `<div class="ref-issue">${ref.issue || "CUSTOM"}</div>` +
+      `<div class="ref-badge"></div>` +
+      `<div class="ref-caption">` +
+      `<span class="ref-en">${ref.en || "MY REFERENCE"}</span>` +
+      `<span class="ref-zh">${ref.title}</span>` +
+      `<div class="ref-mini-tags">${miniTags}</div>` +
+      `</div>`;
     const k = heights[0] <= heights[1] ? 0 : 1;
     heights[k] += (ref.h || 240) + 12;
     cols[k].appendChild(item);
@@ -338,7 +383,10 @@ $("selectGo").addEventListener("click", async (e) => {
   const picked = state.selected.map((id) => state.refs.find((r) => r.id === id)).filter(Boolean);
   const payload = [];
   for (const ref of picked) {
-    payload.push({ dataUrl: await toJpegDataUrl(ref.src), tags: picked.length === 1 ? [] : ["构图"] });
+    payload.push({
+      dataUrl: await toJpegDataUrl(ref.src),
+      tags: picked.length === 1 ? [] : (ref.presetTags && ref.presetTags.length ? [ref.presetTags[0]] : ["构图"]),
+    });
   }
   try {
     sessionStorage.setItem("apc_refs", JSON.stringify(payload));
@@ -353,7 +401,16 @@ $("refUploadInput").addEventListener("change", (e) => {
   Array.from(e.target.files || []).forEach((file) => {
     const reader = new FileReader();
     reader.onload = () => {
-      state.refs.unshift({ id: `user-${Date.now()}-${Math.random()}`, title: "我的参考图", tag: "人像", h: 250, src: reader.result });
+      state.refs.unshift({
+        id: `user-${Date.now()}-${Math.random()}`,
+        issue: "MY REF",
+        en: "CUSTOM UPLOAD",
+        title: "我的参考图",
+        tag: "人像",
+        presetTags: ["构图"],
+        h: 250,
+        src: reader.result,
+      });
       state.filter = "全部";
       renderChips();
       renderWaterfall();

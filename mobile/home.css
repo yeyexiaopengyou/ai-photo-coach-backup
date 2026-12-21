@@ -197,6 +197,7 @@ button, a { font-family: inherit; color: inherit; }
 
 /* ============ 灵感库 ============ */
 .block-head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 14px; }
+.block-eyebrow { font-size: 9.5px; letter-spacing: 0.28em; color: var(--gold); font-weight: 600; margin-bottom: 4px; opacity: 0.9; }
 .block-head h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 4px; }
 .hint { font-size: 11.5px; color: var(--mute); }
 .upload-chip { display: inline-flex; align-items: center; gap: 5px; padding: 7px 12px; font-size: 12px; font-weight: 600; border: 1px solid var(--line); border-radius: 999px; background: var(--glass); cursor: pointer; transition: transform 0.3s var(--spring); }
@@ -218,14 +219,30 @@ button, a { font-family: inherit; color: inherit; }
   transition-delay: calc(var(--i, 0) * 70ms), calc(var(--i, 0) * 70ms), 0s, 0s;
 }
 .ref-item.in { opacity: 1; transform: none; }
-.ref-item img { width: 100%; display: block; transition: transform 0.8s var(--ease); }
-.ref-item::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow 0.35s; }
+.ref-item img { width: 100%; height: var(--h, 240px); object-fit: cover; display: block; transition: transform 0.8s var(--ease); }
+.ref-item::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); transition: box-shadow 0.35s; }
 .ref-item.in:active { transform: scale(0.97); transition-delay: 0s; }
-.waterfall.has-sel .ref-item.in:not(.selected) { opacity: 0.5; filter: saturate(0.6); transition-delay: 0s; }
+.waterfall.has-sel .ref-item.in:not(.selected) { opacity: 0.48; filter: saturate(0.55); transition-delay: 0s; }
 .ref-item.selected { box-shadow: 0 18px 40px -16px rgba(232, 201, 138, 0.55); }
 .ref-item.selected::after { box-shadow: inset 0 0 0 2px var(--gold); }
 .ref-item.selected img { transform: scale(1.06); }
-.ref-caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 12px 11px; font-size: 12px; font-weight: 600; background: linear-gradient(to top, rgba(8, 9, 13, 0.85), transparent); }
+.ref-issue {
+  position: absolute; top: 10px; left: 10px; padding: 3px 7px; border-radius: 6px;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.16em; color: var(--gold);
+  background: rgba(10, 11, 15, 0.52); border: 1px solid rgba(232, 201, 138, 0.25); backdrop-filter: blur(8px);
+}
+.ref-caption {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 38px 11px 11px;
+  background: linear-gradient(to top, rgba(8, 9, 13, 0.92) 25%, rgba(8, 9, 13, 0.45) 70%, transparent);
+}
+.ref-en { display: block; font-size: 8.5px; letter-spacing: 0.22em; color: rgba(232, 201, 138, 0.88); margin-bottom: 3px; font-weight: 600; }
+.ref-zh { display: block; font-size: 12.5px; font-weight: 650; color: #fff; line-height: 1.3; margin-bottom: 6px; }
+.ref-mini-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.ref-mini-tags i {
+  font-style: normal; font-size: 9.5px; padding: 2px 6px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(244, 241, 234, 0.88); backdrop-filter: blur(6px);
+}
 .ref-badge { position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: transparent; background: rgba(10, 11, 15, 0.35); border: 1.5px solid rgba(255, 255, 255, 0.6); backdrop-filter: blur(8px); transition: all 0.35s var(--spring); }
 .ref-item.selected .ref-badge { color: #1a1408; background: var(--gold); border-color: var(--gold); animation: pop 0.45s var(--spring); }
 

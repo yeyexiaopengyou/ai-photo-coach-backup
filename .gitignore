@@ -1,0 +1,15 @@
+# Secrets & local environment files (NEVER commit)
+.env
+.env.*
+!.env.example
+backend/.env
+backend-node/.env
+
+# Dependencies & caches
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,330 @@
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+
+const ROOT_DIR = path.resolve(__dirname, "..");
+const MOBILE_DIR = path.join(ROOT_DIR, "mobile");
+const PROMPTS_DIR = path.join(ROOT_DIR, "prompts");
+const ENV_PATH = path.join(__dirname, ".env");
+
+// ===== 1. 轻量读取 .env（零第三方依赖）=====
+function loadEnv(filePath) {
+  if (!fs.existsSync(filePath)) return;
+  const lines = fs.readFileSync(filePath, "utf8").split(/\r?\n/);
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq === -1) continue;
+    const key = line.slice(0, eq).trim();
+    const val = line.slice(eq + 1).trim().replace(/^['"]|['"]$/g, "");
+    if (!(key in process.env)) process.env[key] = val;
+  }
+}
+loadEnv(ENV_PATH);
+
+const PORT = Number(process.env.PORT || 5173);
+const ARK_API_URL = process.env.ARK_API_URL || "https://ark.cn-beijing.volces.com/api/v3/responses";
+const ARK_API_KEY = process.env.ARK_API_KEY || "";
+const ARK_MODEL = process.env.ARK_MODEL || "doubao-seed-2-0-lite-260428";
+const ARK_FAST_MODEL = process.env.ARK_FAST_MODEL || "doubao-seed-2-0-mini-260428";
+const DEFAULT_MOCK_MODE = (process.env.DEFAULT_MOCK_MODE || "false").toLowerCase() === "true";
+
+// ===== 2. 读取提示词模板 =====
+function loadPrompts() {
+  const sysPath = path.join(PROMPTS_DIR, "coach_system.md");
+  const tplPath = path.join(PROMPTS_DIR, "templates.json");
+  const systemPrompt = fs.existsSync(sysPath) ? fs.readFileSync(sysPath, "utf8") : "";
+  const templates = fs.existsSync(tplPath) ? JSON.parse(fs.readFileSync(tplPath, "utf8")) : {};
+  return { systemPrompt, templates };
+}
+
+function normalizeDataUrl(b64) {
+  if (!b64) return "";
+  if (b64.startsWith("data:image/") || b64.startsWith("http://") || b64.startsWith("https://")) {
+    return b64;
+  }
+  return `data:image/jpeg;base64,${b64}`;
+}
+
+function buildUserText(reqBody, templates) {
+  const mode = reqBody.mode || "proactive";
+  const question = (reqBody.question || "").trim();
+  const refMode = reqBody.ref_mode || "none";
+  const refs = Array.isArray(reqBody.references) ? reqBody.references : [];
+
+  if (mode === "qa" && question) {
+    const tpl =
+      templates.qa_instruction_template ||
+      "用户正在拍照并向你提问：「{question}」。请结合当前画面直接回答，并给出 1 句简短调整建议（总计 25 字以内，口语化）。";
+    return tpl.replace("{question}", question);
+  }
+
+  if (refMode === "full_clone" && refs.length >= 1) {
+    return (
+      templates.single_ref_clone_instruction ||
+      "用户开启了「单图一键复刻」模式。请对比参考图与当前实时画面，找出最需要调整的 1 点，用 15 字以内口语指令告诉用户怎么动。"
+    );
+  }
+
+  if (refMode === "multi_tag" && refs.length >= 1) {
+    const rules = refs
+      .map((ref, idx) => {
+        const tags = Array.isArray(ref.tags) && ref.tags.length > 0 ? ref.tags.join("、") : "综合参考";
+        return `参考图${idx + 1}对齐【${tags}】`;
+      })
+      .join("；");
+    const tpl =
+      templates.multi_ref_fusion_template ||
+      "用户开启了「多图要素融合」模式，参考图对齐规则如下：{rules}。请对比实时画面与目标要素，指出当前最优先调整的 1 个动作（15 字以内，口语化）。";
+    return tpl.replace("{rules}", rules);
+  }
+
+  return (
+    templates.proactive_instruction ||
+    "请观察当前手机取景画面，给出 1 条 15 字以内的口语化拍照调整指令。如果已经不错，请直接说“角度很好，可以按快门！”。"
+  );
+}
+
+function mockReply(reqBody, templates) {
+  const mode = reqBody.mode || "proactive";
+  const question = (reqBody.question || "").trim();
+  const refMode = reqBody.ref_mode || "none";
+  const refs = Array.isArray(reqBody.references) ? reqBody.references : [];
+
+  if (mode === "qa" && question) {
+    if (question.includes("腿")) return "手机再压低一点，脚贴近底边更显腿长！";
+    if (question.includes("光") || question.includes("暗")) return "稍微往亮处转半步，脸部光线会更柔和。";
+    return "整体不错，稍微往左移半步构图更稳。";
+  }
+  if (refMode === "full_clone" && refs.length > 0) {
+    return "照参考图，手机压低半掌、人往右站半步";
+  }
+  if (refMode === "multi_tag" && refs.length > 0) {
+    const tags = [...new Set(refs.flatMap((r) => r.tags || []))];
+    const hint = tags.length > 0 ? tags.join("和") : "参考要素";
+    return `按${hint}对齐，镜头稍微往左抬一点`;
+  }
+  const replies = templates.mock_proactive_replies || ["角度很好，可以按快门！"];
+  return replies[Math.floor(Math.random() * replies.length)];
+}
+
+// ===== 3. 解析火山方舟 Responses API 返回文本 =====
+function extractResponseText(data) {
+  if (!data) return "";
+  if (typeof data.output_text === "string" && data.output_text.trim()) {
+    return data.output_text.trim();
+  }
+  if (Array.isArray(data.output)) {
+    const chunks = [];
+    for (const item of data.output) {
+      if (item && Array.isArray(item.content)) {
+        for (const block of item.content) {
+          if (block && (block.type === "output_text" || block.type === "text") && typeof block.text === "string") {
+            chunks.push(block.text);
+          }
+        }
+      }
+    }
+    if (chunks.length > 0) return chunks.join("").trim();
+  }
+  if (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) {
+    return String(data.choices[0].message.content).trim();
+  }
+  return "";
+}
+
+// ===== 4. 调用火山方舟豆包视觉模型（Responses 格式：input_image / input_text）=====
+async function callDoubaoResponses(reqBody) {
+  const { systemPrompt, templates } = loadPrompts();
+  const useMock =
+    Boolean(reqBody.mock_mode) ||
+    DEFAULT_MOCK_MODE ||
+    !ARK_API_KEY ||
+    ARK_API_KEY === "your_ark_api_key_here";
+
+  if (useMock) {
+    return {
+      instruction: mockReply(reqBody, templates),
+      used_mock: true,
+      model: "mock-coach",
+    };
+  }
+
+  const chosenModel = reqBody.fast_mode ? ARK_FAST_MODEL : ARK_MODEL;
+  const userContent = [];
+  const refs = Array.isArray(reqBody.references) ? reqBody.references : [];
+
+  refs.forEach((ref, idx) => {
+    const tagsLabel = Array.isArray(ref.tags) && ref.tags.length > 0 ? ref.tags.join("、") : "全面复刻";
+    userContent.push({
+      type: "input_text",
+      text: `【参考图 ${idx + 1}（目标：${tagsLabel}）】`,
+    });
+    userContent.push({
+      type: "input_image",
+      image_url: normalizeDataUrl(ref.image_base64),
+    });
+  });
+
+  userContent.push({
+    type: "input_text",
+    text: "【当前手机实时取景画面】",
+  });
+  userContent.push({
+    type: "input_image",
+    image_url: normalizeDataUrl(reqBody.frame_base64),
+  });
+
+  userContent.push({
+    type: "input_text",
+    text: buildUserText(reqBody, templates),
+  });
+
+  const payload = {
+    model: chosenModel,
+    input: [
+      {
+        role: "system",
+        content: [{ type: "input_text", text: systemPrompt }],
+      },
+      {
+        role: "user",
+        content: userContent,
+      },
+    ],
+  };
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25000);
+  try {
+    const resp = await fetch(ARK_API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${ARK_API_KEY}`,
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+
+    const rawText = await resp.text();
+    if (!resp.ok) {
+      throw new Error(`Ark API HTTP ${resp.status}: ${rawText.slice(0, 300)}`);
+    }
+
+    const data = JSON.parse(rawText);
+    const instruction = extractResponseText(data);
+    if (!instruction) {
+      throw new Error(`Ark API returned empty text: ${rawText.slice(0, 300)}`);
+    }
+
+    return {
+      instruction,
+      used_mock: false,
+      model: chosenModel,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// ===== 5. HTTP 服务 + 静态资源托管 =====
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+};
+
+function sendJson(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  });
+  res.end(body);
+}
+
+function readJsonBody(req, maxBytes = 15 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error("Payload too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      try {
+        const text = Buffer.concat(chunks).toString("utf8");
+        resolve(text ? JSON.parse(text) : {});
+      } catch (err) {
+        reject(new Error("Invalid JSON body"));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  const urlPath = decodeURIComponent((req.url || "/").split("?")[0]);
+
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    });
+    return res.end();
+  }
+
+  if (req.method === "GET" && urlPath === "/api/health") {
+    return sendJson(res, 200, {
+      status: "ok",
+      service: "ai-photo-coach-node",
+      model: ARK_MODEL,
+      fast_model: ARK_FAST_MODEL,
+      ark_configured: Boolean(ARK_API_KEY && ARK_API_KEY !== "your_ark_api_key_here"),
+    });
+  }
+
+  if (req.method === "POST" && urlPath === "/api/analyze") {
+    try {
+      const body = await readJsonBody(req);
+      const result = await callDoubaoResponses(body);
+      return sendJson(res, 200, result);
+    } catch (err) {
+      console.error("[/api/analyze error]", err.message);
+      return sendJson(res, 500, { error: err.message });
+    }
+  }
+
+  // 静态文件托管（mobile/）
+  let relPath = urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, "");
+  const filePath = path.resolve(MOBILE_DIR, relPath);
+  if (!filePath.startsWith(MOBILE_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    return res.end("Not Found");
+  }
+  const ext = path.extname(filePath).toLowerCase();
+  res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" });
+  fs.createReadStream(filePath).pipe(res);
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`[AI Photo Coach] Node server running on http://localhost:${PORT}`);
+  console.log(`[AI Photo Coach] Ark model: ${ARK_MODEL} (fast: ${ARK_FAST_MODEL})`);
+});
