@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AI 拍照搭子 · AI Photo Coach</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- 顶部状态栏 -->
+    <header class="top-bar">
+      <div class="brand">
+        <a href="index.html" class="back-link" title="返回首页">‹</a>
+        <span class="dot" id="statusDot"></span>
+        <span>AI 拍照搭子</span>
+      </div>
+      <div class="top-actions">
+        <label class="toggle-chip" title="开启后使用本地演示回复，防断网翻车">
+          <input type="checkbox" id="mockToggle" />
+          <span>演示模式</span>
+        </label>
+        <button id="switchCamBtn" class="icon-btn" title="切换前后摄像头">🔄</button>
+        <button id="ttsToggleBtn" class="icon-btn active" title="开关语音播报">🔊</button>
+      </div>
+    </header>
+
+    <!-- 相机取景主区域 -->
+    <main class="viewfinder-wrap">
+      <video id="cameraVideo" autoplay playsinline muted></video>
+      <canvas id="captureCanvas" hidden></canvas>
+
+      <!-- 三分构图辅助线 -->
+      <div class="grid-overlay">
+        <div></div><div></div><div></div>
+        <div></div><div></div><div></div>
+        <div></div><div></div><div></div>
+      </div>
+
+      <!-- AI 实时语音指令浮层 -->
+      <div class="coach-banner" id="coachBanner">
+        <div class="coach-tag" id="coachModeTag">待机中</div>
+        <div class="coach-text" id="coachText">点击下方「开启相机」或「立即指导」开始</div>
+      </div>
+
+      <!-- 静止防抖进度提示 -->
+      <div class="stability-bar">
+        <span id="stabilityText">防抖自动抽帧：已关闭</span>
+      </div>
+    </main>
+
+    <!-- 参考图面板（单图一键复刻 / 多图标签拆解） -->
+    <section class="ref-panel">
+      <div class="ref-header">
+        <span class="ref-title">参考图（最多 3 张）</span>
+        <div class="ref-header-actions">
+          <button id="fullCloneBtn" class="clone-btn hidden">✨ 一键复刻</button>
+          <label class="upload-btn">
+            + 添加参考图
+            <input type="file" id="refInput" accept="image/*" multiple hidden />
+          </label>
+        </div>
+      </div>
+      <div class="ref-list" id="refList">
+        <div class="ref-empty">未选择参考图（单张支持一键复刻，2~3 张支持按构图/光影/姿势/景别拆解）</div>
+      </div>
+    </section>
+
+    <!-- 底部交互控制栏 -->
+    <footer class="controls">
+      <div class="control-row">
+        <button id="startCamBtn" class="btn secondary">开启相机</button>
+        <button id="autoModeBtn" class="btn secondary">自动防抖：关</button>
+        <button id="analyzeNowBtn" class="btn primary">立即指导</button>
+      </div>
+      <div class="control-row qa-row">
+        <button id="voiceAskBtn" class="btn accent">🎙️ 按住/点击提问</button>
+        <input type="text" id="textAskInput" class="qa-input" placeholder="或输入问题，如：这样显腿长吗？" />
+        <button id="textAskBtn" class="btn secondary">发送</button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

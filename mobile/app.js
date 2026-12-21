@@ -342,3 +342,24 @@ els.autoModeBtn.addEventListener("click", () => {
 });
 
 els.analyzeNowBtn.addEventListener("click", () => triggerAnalyze("proactive"));
+
+// ===== 8. 接收首页选中的参考图（sessionStorage "apc_refs"）=====
+(function loadRefsFromHome() {
+  try {
+    const raw = sessionStorage.getItem("apc_refs");
+    if (!raw) return;
+    sessionStorage.removeItem("apc_refs");
+    const list = JSON.parse(raw);
+    list.slice(0, 3).forEach((r, i) => {
+      state.references.push({ id: `home-${Date.now()}-${i}`, dataUrl: r.dataUrl, tags: r.tags || [] });
+    });
+    state.fullCloneActive = state.references.length === 1;
+    renderReferences();
+    updateCoach(
+      state.fullCloneActive ? "单图一键复刻" : "多图要素融合",
+      state.fullCloneActive ? "已带入 1 张参考图，开启相机后点「立即指导」" : "已带入参考图，可在下方调整标签"
+    );
+  } catch (err) {
+    console.warn("load refs from home failed", err);
+  }
+})();

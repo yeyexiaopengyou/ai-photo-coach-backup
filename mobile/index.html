@@ -3,83 +3,83 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>AI 拍照搭子 · AI Photo Coach</title>
-  <link rel="stylesheet" href="style.css" />
+  <title>AI 拍照搭子 · 首页</title>
+  <link rel="stylesheet" href="home.css" />
 </head>
 <body>
   <div class="app">
-    <!-- 顶部状态栏 -->
-    <header class="top-bar">
-      <div class="brand">
-        <span class="dot" id="statusDot"></span>
-        <span>AI 拍照搭子</span>
-      </div>
-      <div class="top-actions">
-        <label class="toggle-chip" title="开启后使用本地演示回复，防断网翻车">
-          <input type="checkbox" id="mockToggle" />
-          <span>演示模式</span>
-        </label>
-        <button id="switchCamBtn" class="icon-btn" title="切换前后摄像头">🔄</button>
-        <button id="ttsToggleBtn" class="icon-btn active" title="开关语音播报">🔊</button>
-      </div>
-    </header>
+    <div class="scroll">
 
-    <!-- 相机取景主区域 -->
-    <main class="viewfinder-wrap">
-      <video id="cameraVideo" autoplay playsinline muted></video>
-      <canvas id="captureCanvas" hidden></canvas>
+      <!-- 桌宠问候栏 -->
+      <header class="pet-bar">
+        <div class="pet-avatar" id="petAvatar" title="点我换个搭子形象">🐱</div>
+        <div class="pet-bubble" id="petBubble">今天想拍点什么？我给你当摄影副驾~</div>
+        <button class="icon-btn" id="petVoiceBtn" title="语音播报开关">🔊</button>
+      </header>
 
-      <!-- 三分构图辅助线 -->
-      <div class="grid-overlay">
-        <div></div><div></div><div></div>
-        <div></div><div></div><div></div>
-        <div></div><div></div><div></div>
-      </div>
+      <!-- 两大主入口 -->
+      <section class="hero">
+        <a class="hero-card hero-shoot" href="camera.html" id="shootCard">
+          <div class="hero-icon">📷</div>
+          <div class="hero-title">AI 实时跟拍</div>
+          <div class="hero-sub">语音对话 · 实时构图指导</div>
+        </a>
+        <button class="hero-card hero-retouch" id="retouchCard">
+          <div class="hero-icon">🪄</div>
+          <div class="hero-title">导入修图</div>
+          <div class="hero-sub">多光标同步调色 · 参数可追溯</div>
+        </button>
+        <input type="file" id="retouchInput" accept="image/*" hidden />
+      </section>
 
-      <!-- AI 实时语音指令浮层 -->
-      <div class="coach-banner" id="coachBanner">
-        <div class="coach-tag" id="coachModeTag">待机中</div>
-        <div class="coach-text" id="coachText">点击下方「开启相机」或「立即指导」开始</div>
-      </div>
+      <!-- 草稿箱横条 -->
+      <section class="block">
+        <div class="block-head">
+          <h2>最近草稿</h2>
+          <span class="muted" id="draftCount">0 个</span>
+        </div>
+        <div class="draft-row" id="draftRow">
+          <div class="draft-empty">还没有草稿，拍一张或导入一张图试试</div>
+        </div>
+      </section>
 
-      <!-- 静止防抖进度提示 -->
-      <div class="stability-bar">
-        <span id="stabilityText">防抖自动抽帧：已关闭</span>
-      </div>
-    </main>
-
-    <!-- 参考图面板（单图一键复刻 / 多图标签拆解） -->
-    <section class="ref-panel">
-      <div class="ref-header">
-        <span class="ref-title">参考图（最多 3 张）</span>
-        <div class="ref-header-actions">
-          <button id="fullCloneBtn" class="clone-btn hidden">✨ 一键复刻</button>
-          <label class="upload-btn">
-            + 添加参考图
-            <input type="file" id="refInput" accept="image/*" multiple hidden />
+      <!-- 参考灵感库 -->
+      <section class="block">
+        <div class="block-head">
+          <h2>参考灵感库</h2>
+          <label class="upload-chip">
+            + 上传参考图
+            <input type="file" id="refUploadInput" accept="image/*" multiple hidden />
           </label>
         </div>
-      </div>
-      <div class="ref-list" id="refList">
-        <div class="ref-empty">未选择参考图（单张支持一键复刻，2~3 张支持按构图/光影/姿势/景别拆解）</div>
-      </div>
-    </section>
+        <p class="hint">选 1 张可「一键复刻」，选 2~3 张可按构图 / 光影 / 姿势 / 景别拆解</p>
+        <div class="waterfall" id="waterfall"></div>
+      </section>
 
-    <!-- 底部交互控制栏 -->
-    <footer class="controls">
-      <div class="control-row">
-        <button id="startCamBtn" class="btn secondary">开启相机</button>
-        <button id="autoModeBtn" class="btn secondary">自动防抖：关</button>
-        <button id="analyzeNowBtn" class="btn primary">立即指导</button>
-      </div>
-      <div class="control-row qa-row">
-        <button id="voiceAskBtn" class="btn accent">🎙️ 按住/点击提问</button>
-        <input type="text" id="textAskInput" class="qa-input" placeholder="或输入问题，如：这样显腿长吗？" />
-        <button id="textAskBtn" class="btn secondary">发送</button>
-      </div>
-    </footer>
+      <div class="bottom-spacer"></div>
+    </div>
+
+    <!-- 选中参考图后的浮动操作条 -->
+    <div class="select-bar hidden" id="selectBar">
+      <div class="select-info" id="selectInfo">已选 0 张</div>
+      <button class="select-clear" id="selectClear">清空</button>
+      <button class="select-go" id="selectGo">去拍摄</button>
+    </div>
+
+    <!-- 底部导航：首页 | 拍摄 | 我的 -->
+    <nav class="tab-bar">
+      <a class="tab active" href="index.html">
+        <span class="tab-ico">🏠</span><span>首页</span>
+      </a>
+      <a class="tab-shoot" href="camera.html" aria-label="开始拍摄">📷</a>
+      <button class="tab" id="tabMine">
+        <span class="tab-ico">👤</span><span>我的</span>
+      </button>
+    </nav>
+
+    <div class="toast hidden" id="toast"></div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="home.js"></script>
 </body>
 </html>
