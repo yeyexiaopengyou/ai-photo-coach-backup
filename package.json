@@ -1,0 +1,12 @@
+{
+  "name": "ai-photo-coach",
+  "version": "1.0.0",
+  "description": "AI 拍照搭子 — 实时多模态语音摄影副驾与 AI 鼠标集群可追溯修图",
+  "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node backend-node/server.js"
+  }
+}

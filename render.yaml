@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: ai-photo-coach
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: "node -v"
+    startCommand: "node backend-node/server.js"
+    healthCheckPath: /api/health
+    envVars:
+      - key: ARK_API_URL
+        value: https://ark.cn-beijing.volces.com/api/v3/responses
+      - key: ARK_API_KEY
+        sync: false
+      - key: VISION_MODEL
+        value: doubao-seed-2-1-lite-260915
+      - key: DEEP_MODEL
+        value: doubao-seed-2-1-pro-260915
+      - key: ARK_FAST_MODEL
+        value: doubao-seed-2-0-mini-260428
+      - key: SPEECH_API_KEY
+        sync: false
+      - key: SPEECH_SPEAKER_V3
+        value: zh_female_vv_uranus_bigtts
+      - key: SPEECH_SPEAKER_V2
+        value: zh_female_vv_uranus_bigtts
+      - key: DEFAULT_MOCK_MODE
+        value: "false"
