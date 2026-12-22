@@ -243,6 +243,12 @@ button, a { font-family: inherit; color: inherit; }
   background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.14);
   color: rgba(244, 241, 234, 0.88); backdrop-filter: blur(6px);
 }
+.ref-mini-tags i.comp {
+  background: rgba(232, 201, 138, 0.22);
+  border-color: rgba(232, 201, 138, 0.45);
+  color: var(--gold);
+  font-weight: 600;
+}
 .ref-badge { position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: transparent; background: rgba(10, 11, 15, 0.35); border: 1.5px solid rgba(255, 255, 255, 0.6); backdrop-filter: blur(8px); transition: all 0.35s var(--spring); }
 .ref-item.selected .ref-badge { color: #1a1408; background: var(--gold); border-color: var(--gold); animation: pop 0.45s var(--spring); }
 

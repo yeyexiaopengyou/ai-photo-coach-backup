@@ -528,7 +528,11 @@ const server = http.createServer(async (req, res) => {
     return res.end("Not Found");
   }
   const ext = path.extname(filePath).toLowerCase();
-  res.writeHead(200, { "Content-Type": MIME_TYPES[ext] || "application/octet-stream" });
+  const isImage = [".jpg", ".jpeg", ".png", ".webp", ".svg", ".ico"].includes(ext);
+  res.writeHead(200, {
+    "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
+    "Cache-Control": isImage ? "public, max-age=86400" : "no-cache",
+  });
   fs.createReadStream(filePath).pipe(res);
 });
 

@@ -195,64 +195,110 @@ function irisTo(url, x, y, fallbackEl) {
 // 从相机返回（bfcache）时复位转场层
 window.addEventListener("pageshow", () => { $("iris").innerHTML = ""; });
 
-/* ---------- 杂志灵感库（中国杂志摄影风原创样张） ---------- */
+/* ---------- 杂志灵感库（人像 · 建筑 · 美食 + 经典几何构图） ---------- */
 const BUILTIN_REFS = [
   {
     issue: "NO.01",
-    en: "BAZAAR LIGHT",
+    en: "BAZAAR PORTRAIT",
     title: "新中式茶室 · 窗格光影",
-    tag: "自然光",
+    tag: "人像",
+    comp: "三分构图",
     presetTags: ["光影", "构图"],
     h: 236,
     src: "assets/refs/ref-window.jpg",
   },
   {
     issue: "NO.02",
+    en: "WALLPAPER ARCH",
+    title: "几何美术馆 · 光影阶梯",
+    tag: "建筑",
+    comp: "对角线构图",
+    presetTags: ["构图", "光影"],
+    h: 268,
+    src: "assets/refs/ref-arch-diag.jpg",
+  },
+  {
+    issue: "NO.03",
+    en: "KINFOLK TABLE",
+    title: "无花果茶席 · 静物光影",
+    tag: "美食",
+    comp: "三角形构图",
+    presetTags: ["构图", "光影"],
+    h: 248,
+    src: "assets/refs/ref-food-tri.jpg",
+  },
+  {
+    issue: "NO.04",
     en: "VOGUE STREET",
     title: "都市摩登 · 低机位仰拍",
-    tag: "街拍",
+    tag: "人像",
+    comp: "对角线构图",
     presetTags: ["景别", "姿势"],
     h: 274,
     src: "assets/refs/ref-street.jpg",
   },
   {
-    issue: "NO.03",
+    issue: "NO.05",
+    en: "ORIENTAL ARCH",
+    title: "新中式飞檐 · 水院倒影",
+    tag: "建筑",
+    comp: "三角形构图",
+    presetTags: ["构图", "景别"],
+    h: 256,
+    src: "assets/refs/ref-arch-sym.jpg",
+  },
+  {
+    issue: "NO.06",
+    en: "TEA FLATLAY",
+    title: "青瓷茶点 · 俯拍光影",
+    tag: "美食",
+    comp: "对角线构图",
+    presetTags: ["构图", "景别"],
+    h: 238,
+    src: "assets/refs/ref-food-diag.jpg",
+  },
+  {
+    issue: "NO.07",
     en: "GOLDEN HOUR",
     title: "滨江暮色 · 落日侧逆光",
-    tag: "自然光",
+    tag: "人像",
+    comp: "三分构图",
     presetTags: ["光影", "姿势"],
     h: 252,
     src: "assets/refs/ref-sunset.jpg",
   },
   {
-    issue: "NO.04",
+    issue: "NO.08",
     en: "T MINIMAL",
-    title: "留白极简 · 建筑线条",
+    title: "留白极简 · 建筑人像",
     tag: "人像",
+    comp: "极简留白",
     presetTags: ["构图", "景别"],
     h: 222,
     src: "assets/refs/ref-minimal.jpg",
   },
   {
-    issue: "NO.05",
+    issue: "NO.09",
     en: "NEO NOIR",
     title: "夜色港风 · 冷暖霓虹",
-    tag: "夜景",
+    tag: "人像",
+    comp: "冷暖对比",
     presetTags: ["光影", "景别"],
     h: 266,
     src: "assets/refs/ref-night.jpg",
   },
   {
-    issue: "NO.06",
+    issue: "NO.10",
     en: "SUZHOU FILM",
-    title: "新中式庭院 · 竹影柔光",
+    title: "新中式庭院 · 竹影月门",
     tag: "人像",
+    comp: "框式构图",
     presetTags: ["构图", "姿势"],
     h: 240,
     src: "assets/refs/ref-courtyard.jpg",
   },
 ];
-const TAGS = ["全部", "自然光", "人像", "街拍", "夜景"];
+const TAGS = ["全部", "人像", "建筑", "美食", "对角线构图", "三角形构图"];
 
 const state = {
   refs: BUILTIN_REFS.map((r, i) => ({
@@ -261,6 +307,7 @@ const state = {
     en: r.en,
     title: r.title,
     tag: r.tag,
+    comp: r.comp,
     presetTags: r.presetTags,
     h: r.h,
     src: r.src,
@@ -292,7 +339,9 @@ els.chips.addEventListener("click", (e) => {
 let io = null;
 function renderWaterfall() {
   if (io) io.disconnect();
-  const list = state.refs.filter((r) => state.filter === "全部" || r.tag === state.filter);
+  const list = state.refs.filter(
+    (r) => state.filter === "全部" || r.tag === state.filter || r.comp === state.filter
+  );
   els.waterfall.innerHTML = "";
   // 双列瀑布流：每张放进当前更矮的一列，阅读顺序保持左右交替
   const cols = [document.createElement("div"), document.createElement("div")];
@@ -300,19 +349,21 @@ function renderWaterfall() {
   const heights = [0, 0];
   list.forEach((ref, i) => {
     const item = document.createElement("div");
-    item.className = "ref-item";
+    // 前 4 张直接可见（避免公网隧道或手机 WebView 懒加载卡在透明态导致看不到图！）
+    item.className = i < 4 ? "ref-item in" : "ref-item";
     item.dataset.id = ref.id;
-    item.style.setProperty("--i", String(i % 6));
+    item.style.setProperty("--i", i < 4 ? "0" : String(i % 4));
     item.style.setProperty("--h", `${ref.h || 240}px`);
+    const compTag = ref.comp ? `<i class="comp">${ref.comp}</i>` : "";
     const miniTags = (ref.presetTags || ["构图"]).map((t) => `<i>${t}</i>`).join("");
     item.innerHTML =
-      `<img src="${ref.src}" alt="${ref.title}" loading="lazy" />` +
-      `<div class="ref-issue">${ref.issue || "CUSTOM"}</div>` +
+      `<img src="${ref.src}" alt="${ref.title}" decoding="async" />` +
+      `<div class="ref-issue">${ref.issue || "CUSTOM"} · ${ref.tag || "参考"}</div>` +
       `<div class="ref-badge"></div>` +
       `<div class="ref-caption">` +
       `<span class="ref-en">${ref.en || "MY REFERENCE"}</span>` +
       `<span class="ref-zh">${ref.title}</span>` +
-      `<div class="ref-mini-tags">${miniTags}</div>` +
+      `<div class="ref-mini-tags">${compTag}${miniTags}</div>` +
       `</div>`;
     const k = heights[0] <= heights[1] ? 0 : 1;
     heights[k] += (ref.h || 240) + 12;
@@ -331,7 +382,14 @@ function renderWaterfall() {
     },
     { root: $("scroll"), threshold: 0.08, rootMargin: "0px 0px 120px 0px" }
   );
-  els.waterfall.querySelectorAll(".ref-item").forEach((el) => io.observe(el));
+  els.waterfall.querySelectorAll(".ref-item:not(.in)").forEach((el) => io.observe(el));
+  // 兜底：若某些手机内置浏览器不触发容器级 IntersectionObserver，1.2s 后确保全部可见
+  setTimeout(() => {
+    els.waterfall.querySelectorAll(".ref-item:not(.in)").forEach((el) => {
+      el.classList.add("in");
+      el.style.setProperty("--i", "0");
+    });
+  }, 1200);
   updateSelectionUI();
 }
 
