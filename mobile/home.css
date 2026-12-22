@@ -203,6 +203,29 @@ button, a { font-family: inherit; color: inherit; }
 .upload-chip { flex-shrink: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; padding: 7px 12px; font-size: 12px; font-weight: 600; border: 1px solid var(--line); border-radius: 999px; background: var(--glass); cursor: pointer; transition: transform 0.3s var(--spring); }
 .upload-chip:active { transform: scale(0.92); }
 
+.search-bar {
+  display: flex; align-items: center; gap: 7px;
+  padding: 5px 5px 5px 12px; margin-bottom: 12px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line);
+  transition: border-color 0.25s;
+}
+.search-bar:focus-within { border-color: rgba(232, 201, 138, 0.55); }
+.search-ico { flex: 0 0 auto; color: var(--mute); }
+.search-input {
+  flex: 1; min-width: 0; border: none; background: transparent; outline: none;
+  color: var(--ink); font-size: 12.5px;
+}
+.search-input::placeholder { color: var(--dim); }
+.search-clear {
+  border: none; background: none; color: var(--mute); font-size: 12px; padding: 4px; cursor: pointer;
+}
+.search-go {
+  flex: 0 0 auto; border: none; padding: 6px 12px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; color: #1a1408; cursor: pointer;
+  background: linear-gradient(145deg, #f7e6bf, var(--gold));
+}
+.search-go:disabled { opacity: 0.55; cursor: wait; }
+
 .chips { display: flex; gap: 8px; margin: 0 -18px 10px; padding: 0 18px; overflow-x: auto; align-items: center; }
 .chips::-webkit-scrollbar { display: none; }
 .comp-chips { margin-bottom: 14px; gap: 6px; }
@@ -266,6 +289,22 @@ button, a { font-family: inherit; color: inherit; }
 }
 .ref-badge { position: absolute; top: 10px; right: 10px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: transparent; background: rgba(10, 11, 15, 0.35); border: 1.5px solid rgba(255, 255, 255, 0.6); backdrop-filter: blur(8px); transition: all 0.35s var(--spring); }
 .ref-item.selected .ref-badge { color: #1a1408; background: var(--gold); border-color: var(--gold); animation: pop 0.45s var(--spring); }
+.ref-del-btn {
+  position: absolute; top: 10px; right: 42px; z-index: 4;
+  width: 26px; height: 26px; border-radius: 50%; border: 1px solid rgba(255, 140, 140, 0.45);
+  background: rgba(20, 10, 12, 0.72); color: #ffb4b4; font-size: 12px;
+  display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(8px);
+  transition: transform 0.2s var(--spring), background 0.2s;
+}
+.ref-del-btn:active { transform: scale(0.86); background: #e5484d; color: #fff; }
+.load-more-wrap { display: flex; justify-content: center; padding: 8px 0 6px; }
+.load-more-btn {
+  padding: 10px 20px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+  color: var(--gold); border: 1px solid rgba(232, 201, 138, 0.35);
+  background: rgba(232, 201, 138, 0.08); cursor: pointer; transition: transform 0.25s var(--spring), background 0.25s;
+}
+.load-more-btn:active { transform: scale(0.95); }
+.load-more-btn:disabled { opacity: 0.5; cursor: wait; }
 
 .bottom-spacer { height: 170px; }
 

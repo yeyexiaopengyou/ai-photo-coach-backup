@@ -339,6 +339,10 @@ const state = {
   selected: [],
   sceneFilter: "全部",
   compFilter: "全部构图",
+  webQuery: "",
+  webPage: 0,
+  webLoading: false,
+  webResults: [],
 };
 
 const els = {
@@ -383,15 +387,24 @@ els.compChips.addEventListener("click", (e) => {
 let io = null;
 function renderWaterfall() {
   if (io) io.disconnect();
-  const list = state.refs.filter((r) => {
-    const matchScene = state.sceneFilter === "全部" || r.scene === state.sceneFilter;
-    const matchComp = state.compFilter === "全部构图" || r.comp === state.compFilter;
-    return matchScene && matchComp;
-  });
+  const baseList = state.webQuery
+    ? state.webResults
+    : [...state.refs, ...state.webResults];
+  const list = state.webQuery
+    ? baseList
+    : baseList.filter((r) => {
+        const matchScene = state.sceneFilter === "全部" || r.scene === state.sceneFilter;
+        const matchComp = state.compFilter === "全部构图" || r.comp === state.compFilter;
+        return matchScene && matchComp;
+      });
   els.waterfall.innerHTML = "";
   if (list.length === 0) {
     els.waterfall.innerHTML =
-      `<div class="waterfall-empty">当前「${state.sceneFilter} × ${state.compFilter}」组合暂无样张<br/>可点右上角「+ AI 识图入库」上传任意参考图自动归类</div>`;
+      `<div class="waterfall-empty">${
+        state.webQuery
+          ? `未找到「${state.webQuery}」相关灵感，换个关键词试试`
+          : `当前「${state.sceneFilter} × ${state.compFilter}」暂无本地样张<br/>点下方「🌐 探索全网更多灵感」直接全网拉取！`
+      }</div>`;
     updateSelectionUI();
     return;
   }
@@ -412,9 +425,13 @@ function renderWaterfall() {
     const issueLabel = ref.analyzing
       ? "AI 识别构图中..."
       : `${ref.issue || "AI"} · ${ref.scene || "人像"}`;
+    const delBtn = ref.isCustom
+      ? `<button type="button" class="ref-del-btn" data-del-ref="${ref.id}" title="删除该入库参考图">🗑</button>`
+      : "";
     item.innerHTML =
       `<img src="${ref.src}" alt="${ref.title}" decoding="async" />` +
       `<div class="${issueCls}">${issueLabel}</div>` +
+      delBtn +
       `<div class="ref-badge"></div>` +
       `<div class="ref-caption">` +
       `<span class="ref-en">${ref.en || "AI CURATED"}</span>` +
@@ -449,6 +466,10 @@ function renderWaterfall() {
   updateSelectionUI();
 }
 
+function findRefById(id) {
+  return state.refs.find((r) => r.id === id) || state.webResults.find((r) => r.id === id);
+}
+
 function updateSelectionUI() {
   const n = state.selected.length;
   els.waterfall.classList.toggle("has-sel", n > 0);
@@ -461,7 +482,7 @@ function updateSelectionUI() {
   els.bar.classList.toggle("show", n > 0);
   if (n === 0) return;
   $("selectThumbs").innerHTML = state.selected
-    .map((id) => state.refs.find((r) => r.id === id))
+    .map((id) => findRefById(id))
     .filter(Boolean)
     .map((r) => `<img src="${r.src}" alt="" />`)
     .join("");
@@ -470,7 +491,31 @@ function updateSelectionUI() {
   $("selectGoText").textContent = n === 1 ? "一键复刻开拍" : "去拍摄";
 }
 
+let undoCustomRef = null;
 els.waterfall.addEventListener("click", (e) => {
+  const delBtn = e.target.closest("[data-del-ref]");
+  if (delBtn) {
+    e.stopPropagation();
+    const id = delBtn.dataset.delRef;
+    const idx = state.refs.findIndex((r) => r.id === id);
+    if (idx >= 0) {
+      undoCustomRef = { item: state.refs[idx], idx };
+      state.refs.splice(idx, 1);
+      state.selected = state.selected.filter((sid) => sid !== id);
+      saveCustomRefs(state.refs);
+      renderWaterfall();
+      showUndo("已删除 1 张 AI 入库参考图", () => {
+        if (!undoCustomRef) return;
+        state.refs.splice(undoCustomRef.idx, 0, undoCustomRef.item);
+        saveCustomRefs(state.refs);
+        undoCustomRef = null;
+        renderWaterfall();
+        toast("已恢复参考图");
+      });
+    }
+    return;
+  }
+
   const item = e.target.closest(".ref-item");
   if (!item) return;
   const id = item.dataset.id;
@@ -494,7 +539,7 @@ $("selectClear").addEventListener("click", () => {
 });
 
 $("selectGo").addEventListener("click", async (e) => {
-  const picked = state.selected.map((id) => state.refs.find((r) => r.id === id)).filter(Boolean);
+  const picked = state.selected.map((id) => findRefById(id)).filter(Boolean);
   const payload = [];
   for (const ref of picked) {
     payload.push({
@@ -669,23 +714,105 @@ $("draftMask").addEventListener("click", (e) => {
   if (e.target === $("draftMask")) closeDraftSheet();
 });
 
-/* ----- 删除：二次确认 + 动画移除 + 可撤销 ----- */
+/* ----- 删除：二次确认 + 动画移除 + 可撤销（草稿箱 & AI入库参考图共用） ----- */
 let undoSnapshot = null;
+let undoHandler = null;
 let undoTimer = null;
-function showUndo(text) {
+function showUndo(text, customHandler = null) {
   $("undoText").textContent = text;
+  undoHandler = customHandler;
   $("undoBar").classList.add("show");
   clearTimeout(undoTimer);
   undoTimer = setTimeout(() => $("undoBar").classList.remove("show"), 5000);
 }
 $("undoBtn").addEventListener("click", () => {
+  $("undoBar").classList.remove("show");
+  if (undoHandler) {
+    const fn = undoHandler;
+    undoHandler = null;
+    fn();
+    return;
+  }
   if (!undoSnapshot) return;
   saveDrafts(undoSnapshot);
   undoSnapshot = null;
-  $("undoBar").classList.remove("show");
   renderDrafts(false);
   renderDraftSheet();
   toast("已恢复");
+});
+
+/* ---------- 全网杂志灵感实时搜索 + 无限加载更新 ---------- */
+async function fetchWebInspiration(reset = false) {
+  if (state.webLoading) return;
+  state.webLoading = true;
+  const loadBtn = $("loadMoreBtn");
+  const goBtn = $("webSearchBtn");
+  loadBtn.disabled = true;
+  goBtn.disabled = true;
+  loadBtn.textContent = "正在全网检索高清灵感...";
+
+  if (reset) {
+    state.webPage = 1;
+    state.webResults = [];
+  } else {
+    state.webPage += 1;
+  }
+
+  try {
+    const params = new URLSearchParams({
+      q: state.webQuery,
+      page: String(state.webPage),
+      scene: state.sceneFilter,
+      comp: state.compFilter,
+    });
+    const resp = await fetch(`/api/search-refs?${params.toString()}`);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    const fresh = Array.isArray(data.items) ? data.items : [];
+    state.webResults = reset ? fresh : [...state.webResults, ...fresh];
+    renderWaterfall();
+    toast(fresh.length ? `已更新 ${fresh.length} 张全网灵感` : "没有更多结果了");
+  } catch (err) {
+    toast("全网搜图暂时不可用，请稍后重试");
+  } finally {
+    state.webLoading = false;
+    loadBtn.disabled = false;
+    goBtn.disabled = false;
+    loadBtn.textContent = state.webPage > 0 ? "🔄 加载下一批全网灵感" : "🌐 探索全网更多灵感";
+  }
+}
+
+$("webSearchForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  state.webQuery = $("webSearchInput").value.trim();
+  $("webSearchClear").classList.toggle("hidden", !state.webQuery);
+  fetchWebInspiration(true);
+});
+
+$("webSearchInput").addEventListener("input", () => {
+  const v = $("webSearchInput").value.trim();
+  $("webSearchClear").classList.toggle("hidden", !v);
+  if (!v && state.webQuery) {
+    state.webQuery = "";
+    state.webResults = [];
+    state.webPage = 0;
+    $("loadMoreBtn").textContent = "🌐 探索全网更多灵感";
+    renderWaterfall();
+  }
+});
+
+$("webSearchClear").addEventListener("click", () => {
+  $("webSearchInput").value = "";
+  $("webSearchClear").classList.add("hidden");
+  state.webQuery = "";
+  state.webResults = [];
+  state.webPage = 0;
+  $("loadMoreBtn").textContent = "🌐 探索全网更多灵感";
+  renderWaterfall();
+});
+
+$("loadMoreBtn").addEventListener("click", () => {
+  fetchWebInspiration(false);
 });
 
 function resetConfirmButtons() {

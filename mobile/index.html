@@ -94,11 +94,21 @@
             <input type="file" id="refUploadInput" accept="image/*" multiple hidden />
           </label>
         </div>
+        <!-- 全网杂志灵感实时搜索栏 -->
+        <form class="search-bar" id="webSearchForm">
+          <svg class="search-ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input type="search" id="webSearchInput" class="search-input" placeholder="全网搜灵感：港风夜景、极简建筑、咖啡甜点..." />
+          <button type="button" id="webSearchClear" class="search-clear hidden" aria-label="清除搜索">✕</button>
+          <button type="submit" id="webSearchBtn" class="search-go">搜全网</button>
+        </form>
         <!-- 第一维：拍摄题材（拍什么） -->
         <div class="chips scene-chips" id="sceneChips"></div>
         <!-- 第二维：几何构图法则（怎么拍，可交叉叠加筛选） -->
         <div class="chips comp-chips" id="compChips"></div>
         <div class="waterfall" id="waterfall"></div>
+        <div class="load-more-wrap">
+          <button type="button" class="load-more-btn" id="loadMoreBtn">🌐 探索全网更多灵感</button>
+        </div>
       </section>
 
       <div class="bottom-spacer"></div>

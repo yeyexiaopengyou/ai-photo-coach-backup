@@ -502,6 +502,108 @@ async function callDoubaoClassifyRef(reqBody) {
   }
 }
 
+// ===== 4.7 全网杂志灵感搜图 + 安全图片代理（支持无限翻页 & 同源免跨域）=====
+function isSafePublicImageUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+    const h = u.hostname.toLowerCase();
+    if (
+      h === "localhost" ||
+      h === "127.0.0.1" ||
+      h === "::1" ||
+      h.startsWith("10.") ||
+      h.startsWith("192.168.") ||
+      h.startsWith("169.254.") ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(h)
+    ) {
+      return false;
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function cleanWebTitle(raw, fallback) {
+  const txt = String(raw || "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&[a-z]+;/gi, " ")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!txt) return fallback;
+  return txt.length > 16 ? txt.slice(0, 16) : txt;
+}
+
+async function searchWebRefs({ query, page = 1, scene = "全部", comp = "全部构图" }) {
+  const parts = [];
+  if (query) parts.push(query);
+  if (scene && scene !== "全部") parts.push(scene);
+  if (comp && comp !== "全部构图") parts.push(comp);
+  if (parts.length === 0) parts.push("中国时尚杂志 氛围感 摄影");
+  else parts.push("高级感 摄影");
+
+  const finalWord = parts.join(" ");
+  const rn = 8;
+  const pn = Math.max(0, (Number(page) - 1) * rn);
+  const apiUrl =
+    "https://image.baidu.com/search/acjson?tn=resultjson_com&ipn=rj&ct=201326592&fp=result&ie=utf-8&oe=utf-8" +
+    `&word=${encodeURIComponent(finalWord)}&pn=${pn}&rn=${rn}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const resp = await fetch(apiUrl, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        Referer: "https://image.baidu.com/",
+      },
+      signal: controller.signal,
+    });
+    if (!resp.ok) throw new Error(`Search HTTP ${resp.status}`);
+    const data = await resp.json();
+    const rawList = Array.isArray(data.data) ? data.data : [];
+
+    const inferredScene = VALID_SCENES.includes(scene)
+      ? scene
+      : /美食|甜点|咖啡|菜|茶|蛋糕|餐/.test(finalWord)
+        ? "美食静物"
+        : /建筑|楼梯|空间|街角|展馆|庭院|风景/.test(finalWord)
+          ? "建筑空间"
+          : "人像";
+    const inferredComp = VALID_COMPS.includes(comp) ? comp : "三分构图";
+
+    const items = [];
+    for (let i = 0; i < rawList.length; i++) {
+      const row = rawList[i];
+      if (!row) continue;
+      const imgUrl = row.middleURL || row.thumbURL || row.hoverURL;
+      if (!imgUrl || !isSafePublicImageUrl(imgUrl)) continue;
+      const w = Number(row.width) || 500;
+      const h = Number(row.height) || 660;
+      const cardH = Math.max(210, Math.min(280, Math.round(210 * (h / Math.max(w, 1)))));
+      items.push({
+        id: `web-${Date.now()}-${pn + i}`,
+        isWeb: true,
+        issue: "全网",
+        en: "WEB DISCOVERY",
+        title: cleanWebTitle(row.fromPageTitleEnc || row.fromPageTitle, `${query || inferredScene} · 灵感`),
+        scene: inferredScene,
+        comp: inferredComp,
+        lighting: "全网精选",
+        presetTags: ["构图", "光影"],
+        h: cardH,
+        src: `/api/img-proxy?url=${encodeURIComponent(imgUrl)}`,
+      });
+    }
+
+    return { items, query: finalWord, page: Number(page), hasMore: items.length >= 4 };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // ===== 5. HTTP 服务 + 静态资源托管 =====
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -610,6 +712,53 @@ const server = http.createServer(async (req, res) => {
     } catch (err) {
       console.error("[/api/retouch error]", err.message);
       return sendJson(res, 500, { error: err.message });
+    }
+  }
+
+  if (req.method === "GET" && urlPath === "/api/search-refs") {
+    try {
+      const fullUrl = new URL(req.url, `http://localhost:${PORT}`);
+      const q = (fullUrl.searchParams.get("q") || "").trim();
+      const page = Number(fullUrl.searchParams.get("page") || 1);
+      const scene = (fullUrl.searchParams.get("scene") || "全部").trim();
+      const comp = (fullUrl.searchParams.get("comp") || "全部构图").trim();
+      const result = await searchWebRefs({ query: q, page, scene, comp });
+      return sendJson(res, 200, result);
+    } catch (err) {
+      console.error("[/api/search-refs error]", err.message);
+      return sendJson(res, 500, { error: err.message, items: [] });
+    }
+  }
+
+  if (req.method === "GET" && urlPath === "/api/img-proxy") {
+    try {
+      const fullUrl = new URL(req.url, `http://localhost:${PORT}`);
+      const target = fullUrl.searchParams.get("url") || "";
+      if (!isSafePublicImageUrl(target)) {
+        res.writeHead(400);
+        return res.end("Invalid URL");
+      }
+      const upstream = await fetch(target, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+          Referer: "https://image.baidu.com/",
+        },
+      });
+      if (!upstream.ok) {
+        res.writeHead(upstream.status);
+        return res.end("Upstream error");
+      }
+      const ct = upstream.headers.get("content-type") || "image/jpeg";
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.writeHead(200, {
+        "Content-Type": ct,
+        "Cache-Control": "public, max-age=86400",
+        "Access-Control-Allow-Origin": "*",
+      });
+      return res.end(buf);
+    } catch (err) {
+      res.writeHead(502);
+      return res.end("Proxy failed");
     }
   }
 
