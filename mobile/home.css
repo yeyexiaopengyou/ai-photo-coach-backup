@@ -203,11 +203,26 @@ button, a { font-family: inherit; color: inherit; }
 .upload-chip { display: inline-flex; align-items: center; gap: 5px; padding: 7px 12px; font-size: 12px; font-weight: 600; border: 1px solid var(--line); border-radius: 999px; background: var(--glass); cursor: pointer; transition: transform 0.3s var(--spring); }
 .upload-chip:active { transform: scale(0.92); }
 
-.chips { display: flex; gap: 8px; margin: 0 -18px 14px; padding: 0 18px; overflow-x: auto; }
+.chips { display: flex; gap: 8px; margin: 0 -18px 10px; padding: 0 18px; overflow-x: auto; align-items: center; }
 .chips::-webkit-scrollbar { display: none; }
-.chip { flex: 0 0 auto; padding: 8px 15px; font-size: 12.5px; font-weight: 500; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--mute); cursor: pointer; transition: all 0.35s var(--ease); }
+.comp-chips { margin-bottom: 14px; gap: 6px; }
+.axis-label {
+  flex: 0 0 auto; font-size: 10.5px; font-weight: 600; color: var(--dim);
+  letter-spacing: 0.06em; margin-right: 2px;
+}
+.chip { flex: 0 0 auto; padding: 7px 14px; font-size: 12.5px; font-weight: 500; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--mute); cursor: pointer; transition: all 0.3s var(--ease); }
 .chip.active { color: #1a1408; font-weight: 700; background: var(--gold); border-color: var(--gold); box-shadow: 0 6px 20px -6px rgba(232, 201, 138, 0.6); }
+.chip.sub { padding: 5px 11px; font-size: 11.5px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); }
+.chip.sub.active { color: var(--gold); background: rgba(232, 201, 138, 0.16); border-color: rgba(232, 201, 138, 0.55); box-shadow: none; }
 .chip:active { transform: scale(0.93); }
+.waterfall-empty {
+  width: 100%; padding: 28px 16px; text-align: center; font-size: 12.5px; color: var(--mute);
+  border: 1px dashed var(--line); border-radius: 18px; margin-bottom: 12px;
+}
+.ref-issue.analyzing {
+  color: #1a1408; background: var(--gold); border-color: var(--gold);
+  animation: pulse 1.2s ease-in-out infinite;
+}
 
 .waterfall { display: flex; gap: 12px; align-items: flex-start; }
 .waterfall .col { flex: 1; min-width: 0; }

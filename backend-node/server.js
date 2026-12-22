@@ -409,6 +409,99 @@ async function synthesizeDoubaoTTS(text) {
   throw new Error(lastErr);
 }
 
+const VALID_SCENES = ["人像", "建筑空间", "美食静物"];
+const VALID_COMPS = ["三分构图", "对角线构图", "三角形构图", "对称/引导线", "框式/留白"];
+const VALID_TAGS = ["构图", "光影", "姿势", "景别"];
+
+async function callDoubaoClassifyRef(reqBody) {
+  const fallback = {
+    scene: "人像",
+    comp: "三分构图",
+    lighting: "自然柔光",
+    title: "灵感参考 · 自然光影",
+    en: "AI CURATED REF",
+    presetTags: ["构图", "光影"],
+    used_mock: true,
+    model: "mock-classifier",
+  };
+
+  if (
+    Boolean(reqBody.mock_mode) ||
+    DEFAULT_MOCK_MODE ||
+    !ARK_API_KEY ||
+    ARK_API_KEY === "your_ark_api_key_here"
+  ) {
+    return fallback;
+  }
+
+  const sysPrompt =
+    "你是专业摄影杂志图片编辑。请对用户上传的参考照片做严谨的摄影学分类与构图拆解，只输出合法 JSON 对象（禁止 Markdown 代码块或任何多余文字）。\n" +
+    "字段规范：\n" +
+    '1. "scene"：必须严格从 ["人像", "建筑空间", "美食静物"] 中选 1 个最匹配的题材（含人物主体选"人像"，建筑/室内/街景空间选"建筑空间"，餐饮/咖啡/静物桌面选"美食静物"）。\n' +
+    '2. "comp"：必须严格从 ["三分构图", "对角线构图", "三角形构图", "对称/引导线", "框式/留白"] 中选 1 个画面最主导的几何构图法则。\n' +
+    '3. "lighting"：4~5 字概括光线特征（如"侧窗柔光"、"落日逆光"、"冷暖霓虹"、"顶光高反差"）。\n' +
+    '4. "title"：高级杂志感短标题，格式如"场景意境 · 光影或构图亮点"，不超过 11 个字。\n' +
+    '5. "en"：简短英文大写副标，不超过 16 字符（如"BAZAAR PORTRAIT"、"SPATIAL LINE"、"TABLE STILL"）。\n' +
+    '6. "presetTags"：从 ["构图", "光影", "姿势", "景别"] 中选 2 个该图最值得复刻的要素数组。';
+
+  const payload = {
+    model: VISION_MODEL,
+    reasoning: { effort: "minimal" },
+    max_output_tokens: 180,
+    store: false,
+    input: [
+      { role: "system", content: [{ type: "input_text", text: sysPrompt }] },
+      {
+        role: "user",
+        content: [
+          { type: "input_image", image_url: normalizeDataUrl(reqBody.image_base64) },
+          { type: "input_text", text: "请按摄影学标准分类并输出 JSON。" },
+        ],
+      },
+    ],
+  };
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const resp = await fetch(ARK_API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${ARK_API_KEY}`,
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    const rawText = await resp.text();
+    if (!resp.ok) throw new Error(`Ark Classify HTTP ${resp.status}: ${rawText.slice(0, 240)}`);
+    const data = JSON.parse(rawText);
+    const outText = extractResponseText(data).replace(/^```json\s*|\s*```$/g, "").trim();
+    const match = outText.match(/\{[\s\S]*\}/);
+    if (!match) return fallback;
+    const parsed = JSON.parse(match[0]);
+
+    const scene = VALID_SCENES.includes(parsed.scene) ? parsed.scene : "人像";
+    const comp = VALID_COMPS.includes(parsed.comp) ? parsed.comp : "三分构图";
+    const tags = Array.isArray(parsed.presetTags)
+      ? parsed.presetTags.filter((t) => VALID_TAGS.includes(t)).slice(0, 2)
+      : [];
+
+    return {
+      scene,
+      comp,
+      lighting: String(parsed.lighting || "自然光影").slice(0, 10),
+      title: String(parsed.title || `${scene} · ${comp}`).slice(0, 22),
+      en: String(parsed.en || "AI EDITORIAL").toUpperCase().slice(0, 26),
+      presetTags: tags.length > 0 ? tags : ["构图", "光影"],
+      used_mock: false,
+      model: VISION_MODEL,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // ===== 5. HTTP 服务 + 静态资源托管 =====
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -516,6 +609,17 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, result);
     } catch (err) {
       console.error("[/api/retouch error]", err.message);
+      return sendJson(res, 500, { error: err.message });
+    }
+  }
+
+  if (req.method === "POST" && urlPath === "/api/classify-ref") {
+    try {
+      const body = await readJsonBody(req);
+      const result = await callDoubaoClassifyRef(body);
+      return sendJson(res, 200, result);
+    } catch (err) {
+      console.error("[/api/classify-ref error]", err.message);
       return sendJson(res, 500, { error: err.message });
     }
   }

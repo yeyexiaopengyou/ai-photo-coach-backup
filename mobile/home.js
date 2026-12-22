@@ -195,14 +195,15 @@ function irisTo(url, x, y, fallbackEl) {
 // 从相机返回（bfcache）时复位转场层
 window.addEventListener("pageshow", () => { $("iris").innerHTML = ""; });
 
-/* ---------- 杂志灵感库（人像 · 建筑 · 美食 + 经典几何构图） ---------- */
+/* ---------- 杂志灵感库（严谨双层摄影分类：题材 Scene × 构图法则 Composition） ---------- */
 const BUILTIN_REFS = [
   {
     issue: "NO.01",
     en: "BAZAAR PORTRAIT",
     title: "新中式茶室 · 窗格光影",
-    tag: "人像",
+    scene: "人像",
     comp: "三分构图",
+    lighting: "侧窗光影",
     presetTags: ["光影", "构图"],
     h: 236,
     src: "assets/refs/ref-window.jpg",
@@ -211,8 +212,9 @@ const BUILTIN_REFS = [
     issue: "NO.02",
     en: "WALLPAPER ARCH",
     title: "几何美术馆 · 光影阶梯",
-    tag: "建筑",
+    scene: "建筑空间",
     comp: "对角线构图",
+    lighting: "斜射硬光",
     presetTags: ["构图", "光影"],
     h: 268,
     src: "assets/refs/ref-arch-diag.jpg",
@@ -221,8 +223,9 @@ const BUILTIN_REFS = [
     issue: "NO.03",
     en: "KINFOLK TABLE",
     title: "无花果茶席 · 静物光影",
-    tag: "美食",
+    scene: "美食静物",
     comp: "三角形构图",
+    lighting: "侧窗柔光",
     presetTags: ["构图", "光影"],
     h: 248,
     src: "assets/refs/ref-food-tri.jpg",
@@ -231,8 +234,9 @@ const BUILTIN_REFS = [
     issue: "NO.04",
     en: "VOGUE STREET",
     title: "都市摩登 · 低机位仰拍",
-    tag: "人像",
-    comp: "对角线构图",
+    scene: "人像",
+    comp: "对称/引导线",
+    lighting: "柔和天光",
     presetTags: ["景别", "姿势"],
     h: 274,
     src: "assets/refs/ref-street.jpg",
@@ -241,8 +245,9 @@ const BUILTIN_REFS = [
     issue: "NO.05",
     en: "ORIENTAL ARCH",
     title: "新中式飞檐 · 水院倒影",
-    tag: "建筑",
-    comp: "三角形构图",
+    scene: "建筑空间",
+    comp: "对称/引导线",
+    lighting: "暮色暖灯",
     presetTags: ["构图", "景别"],
     h: 256,
     src: "assets/refs/ref-arch-sym.jpg",
@@ -251,8 +256,9 @@ const BUILTIN_REFS = [
     issue: "NO.06",
     en: "TEA FLATLAY",
     title: "青瓷茶点 · 俯拍光影",
-    tag: "美食",
+    scene: "美食静物",
     comp: "对角线构图",
+    lighting: "午后竹影",
     presetTags: ["构图", "景别"],
     h: 238,
     src: "assets/refs/ref-food-diag.jpg",
@@ -261,8 +267,9 @@ const BUILTIN_REFS = [
     issue: "NO.07",
     en: "GOLDEN HOUR",
     title: "滨江暮色 · 落日侧逆光",
-    tag: "人像",
+    scene: "人像",
     comp: "三分构图",
+    lighting: "黄金逆光",
     presetTags: ["光影", "姿势"],
     h: 252,
     src: "assets/refs/ref-sunset.jpg",
@@ -271,8 +278,9 @@ const BUILTIN_REFS = [
     issue: "NO.08",
     en: "T MINIMAL",
     title: "留白极简 · 建筑人像",
-    tag: "人像",
-    comp: "极简留白",
+    scene: "人像",
+    comp: "框式/留白",
+    lighting: "天窗漫射",
     presetTags: ["构图", "景别"],
     h: 222,
     src: "assets/refs/ref-minimal.jpg",
@@ -281,8 +289,9 @@ const BUILTIN_REFS = [
     issue: "NO.09",
     en: "NEO NOIR",
     title: "夜色港风 · 冷暖霓虹",
-    tag: "人像",
-    comp: "冷暖对比",
+    scene: "人像",
+    comp: "三分构图",
+    lighting: "冷暖霓虹",
     presetTags: ["光影", "景别"],
     h: 266,
     src: "assets/refs/ref-night.jpg",
@@ -291,47 +300,82 @@ const BUILTIN_REFS = [
     issue: "NO.10",
     en: "SUZHOU FILM",
     title: "新中式庭院 · 竹影月门",
-    tag: "人像",
-    comp: "框式构图",
+    scene: "人像",
+    comp: "框式/留白",
+    lighting: "斑驳树影",
     presetTags: ["构图", "姿势"],
     h: 240,
     src: "assets/refs/ref-courtyard.jpg",
   },
 ];
-const TAGS = ["全部", "人像", "建筑", "美食", "对角线构图", "三角形构图"];
+
+const SCENES = ["全部", "人像", "建筑空间", "美食静物"];
+const COMPS = ["全部构图", "三分构图", "对角线构图", "三角形构图", "对称/引导线", "框式/留白"];
+
+function loadSavedCustomRefs() {
+  try { return JSON.parse(localStorage.getItem("apc_custom_refs") || "[]"); } catch (_) { return []; }
+}
+function saveCustomRefs(allRefs) {
+  const customs = allRefs.filter((r) => r.isCustom && !r.analyzing).slice(0, 6);
+  try { localStorage.setItem("apc_custom_refs", JSON.stringify(customs)); } catch (_) {}
+}
 
 const state = {
-  refs: BUILTIN_REFS.map((r, i) => ({
-    id: `builtin-${i}`,
-    issue: r.issue,
-    en: r.en,
-    title: r.title,
-    tag: r.tag,
-    comp: r.comp,
-    presetTags: r.presetTags,
-    h: r.h,
-    src: r.src,
-  })),
+  refs: [
+    ...loadSavedCustomRefs(),
+    ...BUILTIN_REFS.map((r, i) => ({
+      id: `builtin-${i}`,
+      issue: r.issue,
+      en: r.en,
+      title: r.title,
+      scene: r.scene,
+      comp: r.comp,
+      lighting: r.lighting,
+      presetTags: r.presetTags,
+      h: r.h,
+      src: r.src,
+    })),
+  ],
   selected: [],
-  filter: "全部",
+  sceneFilter: "全部",
+  compFilter: "全部构图",
 };
 
 const els = {
   waterfall: $("waterfall"),
-  chips: $("chips"),
+  sceneChips: $("sceneChips"),
+  compChips: $("compChips"),
   bar: $("selectBar"),
 };
 
 function renderChips() {
-  els.chips.innerHTML = TAGS.map(
-    (t) => `<button class="chip ${t === state.filter ? "active" : ""}" data-tag="${t}">${t}</button>`
-  ).join("");
+  els.sceneChips.innerHTML =
+    `<span class="axis-label">题材</span>` +
+    SCENES.map(
+      (s) => `<button class="chip ${s === state.sceneFilter ? "active" : ""}" data-scene="${s}">${s}</button>`
+    ).join("");
+
+  els.compChips.innerHTML =
+    `<span class="axis-label">构图</span>` +
+    COMPS.map(
+      (c) => `<button class="chip sub ${c === state.compFilter ? "active" : ""}" data-comp="${c}">${c}</button>`
+    ).join("");
 }
-els.chips.addEventListener("click", (e) => {
-  const c = e.target.closest(".chip");
+
+els.sceneChips.addEventListener("click", (e) => {
+  const c = e.target.closest("[data-scene]");
   if (!c) return;
   buzz(6);
-  state.filter = c.dataset.tag;
+  state.sceneFilter = c.dataset.scene;
+  renderChips();
+  renderWaterfall();
+});
+
+els.compChips.addEventListener("click", (e) => {
+  const c = e.target.closest("[data-comp]");
+  if (!c) return;
+  buzz(6);
+  state.compFilter = c.dataset.comp;
   renderChips();
   renderWaterfall();
 });
@@ -339,31 +383,43 @@ els.chips.addEventListener("click", (e) => {
 let io = null;
 function renderWaterfall() {
   if (io) io.disconnect();
-  const list = state.refs.filter(
-    (r) => state.filter === "全部" || r.tag === state.filter || r.comp === state.filter
-  );
+  const list = state.refs.filter((r) => {
+    const matchScene = state.sceneFilter === "全部" || r.scene === state.sceneFilter;
+    const matchComp = state.compFilter === "全部构图" || r.comp === state.compFilter;
+    return matchScene && matchComp;
+  });
   els.waterfall.innerHTML = "";
+  if (list.length === 0) {
+    els.waterfall.innerHTML =
+      `<div class="waterfall-empty">当前「${state.sceneFilter} × ${state.compFilter}」组合暂无样张<br/>可点右上角「+ AI 识图入库」上传任意参考图自动归类</div>`;
+    updateSelectionUI();
+    return;
+  }
   // 双列瀑布流：每张放进当前更矮的一列，阅读顺序保持左右交替
   const cols = [document.createElement("div"), document.createElement("div")];
   cols.forEach((c) => { c.className = "col"; els.waterfall.appendChild(c); });
   const heights = [0, 0];
   list.forEach((ref, i) => {
     const item = document.createElement("div");
-    // 前 4 张直接可见（避免公网隧道或手机 WebView 懒加载卡在透明态导致看不到图！）
     item.className = i < 4 ? "ref-item in" : "ref-item";
     item.dataset.id = ref.id;
     item.style.setProperty("--i", i < 4 ? "0" : String(i % 4));
     item.style.setProperty("--h", `${ref.h || 240}px`);
     const compTag = ref.comp ? `<i class="comp">${ref.comp}</i>` : "";
+    const lightTag = ref.lighting ? `<i>${ref.lighting}</i>` : "";
     const miniTags = (ref.presetTags || ["构图"]).map((t) => `<i>${t}</i>`).join("");
+    const issueCls = ref.analyzing ? "ref-issue analyzing" : "ref-issue";
+    const issueLabel = ref.analyzing
+      ? "AI 识别构图中..."
+      : `${ref.issue || "AI"} · ${ref.scene || "人像"}`;
     item.innerHTML =
       `<img src="${ref.src}" alt="${ref.title}" decoding="async" />` +
-      `<div class="ref-issue">${ref.issue || "CUSTOM"} · ${ref.tag || "参考"}</div>` +
+      `<div class="${issueCls}">${issueLabel}</div>` +
       `<div class="ref-badge"></div>` +
       `<div class="ref-caption">` +
-      `<span class="ref-en">${ref.en || "MY REFERENCE"}</span>` +
+      `<span class="ref-en">${ref.en || "AI CURATED"}</span>` +
       `<span class="ref-zh">${ref.title}</span>` +
-      `<div class="ref-mini-tags">${compTag}${miniTags}</div>` +
+      `<div class="ref-mini-tags">${compTag}${lightTag}${miniTags}</div>` +
       `</div>`;
     const k = heights[0] <= heights[1] ? 0 : 1;
     heights[k] += (ref.h || 240) + 12;
@@ -458,21 +514,53 @@ $("selectGo").addEventListener("click", async (e) => {
 $("refUploadInput").addEventListener("change", (e) => {
   Array.from(e.target.files || []).forEach((file) => {
     const reader = new FileReader();
-    reader.onload = () => {
-      state.refs.unshift({
-        id: `user-${Date.now()}-${Math.random()}`,
-        issue: "MY REF",
-        en: "CUSTOM UPLOAD",
-        title: "我的参考图",
-        tag: "人像",
+    reader.onload = async () => {
+      const compressed = await toJpegDataUrl(reader.result, 560);
+      const id = `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const entry = {
+        id,
+        isCustom: true,
+        analyzing: true,
+        issue: "AI 拆解",
+        en: "ANALYZING PHOTO...",
+        title: "豆包正在识别题材与构图...",
+        scene: "人像",
+        comp: "三分构图",
+        lighting: "",
         presetTags: ["构图"],
-        h: 250,
-        src: reader.result,
-      });
-      state.filter = "全部";
+        h: 248,
+        src: compressed,
+      };
+      state.refs.unshift(entry);
+      state.sceneFilter = "全部";
+      state.compFilter = "全部构图";
       renderChips();
       renderWaterfall();
-      toast("已加入灵感库");
+      toast("豆包 AI 正在识别参考图题材与构图...");
+
+      try {
+        const resp = await fetch("/api/classify-ref", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ image_base64: compressed }),
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const info = await resp.json();
+        entry.analyzing = false;
+        entry.scene = info.scene;
+        entry.comp = info.comp;
+        entry.lighting = info.lighting;
+        entry.title = info.title;
+        entry.en = info.en;
+        entry.presetTags = info.presetTags;
+      } catch (_) {
+        entry.analyzing = false;
+        entry.en = "CUSTOM REFERENCE";
+        entry.title = "我的参考图";
+      }
+      saveCustomRefs(state.refs);
+      renderWaterfall();
+      toast(`AI 已归类：${entry.scene} · ${entry.comp}`);
     };
     reader.readAsDataURL(file);
   });

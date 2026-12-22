@@ -89,12 +89,15 @@
             <h2>杂志灵感库</h2>
             <p class="hint">人像 · 建筑 · 美食｜点选 1 张一键复刻，2~3 张拆解构图与光影</p>
           </div>
-          <label class="upload-chip">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>上传
+          <label class="upload-chip" title="上传任意参考图，豆包 AI 自动识别题材与构图法">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>AI 识图入库
             <input type="file" id="refUploadInput" accept="image/*" multiple hidden />
           </label>
         </div>
-        <div class="chips" id="chips"></div>
+        <!-- 第一维：拍摄题材（拍什么） -->
+        <div class="chips scene-chips" id="sceneChips"></div>
+        <!-- 第二维：几何构图法则（怎么拍，可交叉叠加筛选） -->
+        <div class="chips comp-chips" id="compChips"></div>
         <div class="waterfall" id="waterfall"></div>
       </section>
 
