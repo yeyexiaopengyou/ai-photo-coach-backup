@@ -894,3 +894,17 @@ renderDrafts(true);
 
 renderChips();
 renderWaterfall();
+
+// 加载离线批量建库产物（data/taste_db.json）：新增的个人收藏图会自动并入灵感库
+fetch("/api/taste")
+  .then((r) => (r.ok ? r.json() : null))
+  .then((data) => {
+    if (!data || !Array.isArray(data.items) || data.items.length === 0) return;
+    const existingSrc = new Set(state.refs.map((r) => r.src));
+    const added = data.items.filter((it) => it && it.src && !existingSrc.has(it.src));
+    if (added.length > 0) {
+      state.refs = [...added, ...state.refs];
+      renderWaterfall();
+    }
+  })
+  .catch(() => {});

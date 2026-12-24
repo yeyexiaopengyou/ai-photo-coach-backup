@@ -1,0 +1,176 @@
+{
+  "updated_at": "2026-12-24T03:56:21.378Z",
+  "count": 10,
+  "items": [
+    {
+      "id": "taste-cmVmLWFyY2gt",
+      "file": "ref-arch-sym.jpg",
+      "src": "assets/refs/ref-arch-sym.jpg",
+      "issue": "TASTE",
+      "en": "TWILIGHT ZEN COURTYARD",
+      "title": "禅院暮色倒影",
+      "scene": "建筑空间",
+      "comp": "对称/引导线",
+      "lighting": "冷调暮色柔光",
+      "presetTags": [
+        "构图",
+        "光影"
+      ],
+      "h": 246,
+      "ingested_at": "2026-12-24T03:56:15.690Z"
+    },
+    {
+      "id": "taste-cmVmLWFyY2gt",
+      "file": "ref-arch-diag.jpg",
+      "src": "assets/refs/ref-arch-diag.jpg",
+      "issue": "TASTE",
+      "en": "LIGHT AND SHADOW ON CO",
+      "title": "混凝土楼梯的光影诗",
+      "scene": "建筑空间",
+      "comp": "对角线构图",
+      "lighting": "暖调侧光投影",
+      "presetTags": [
+        "构图",
+        "光影"
+      ],
+      "h": 246,
+      "ingested_at": "2026-12-24T03:56:15.707Z"
+    },
+    {
+      "id": "taste-cmVmLWNvdXJ0",
+      "file": "ref-courtyard.jpg",
+      "src": "assets/refs/ref-courtyard.jpg",
+      "issue": "TASTE",
+      "en": "BAMBOO COURTYARD MUSE",
+      "title": "庭园竹影下的她",
+      "scene": "人像",
+      "comp": "框式/留白",
+      "lighting": "侧暖光斑驳",
+      "presetTags": [
+        "构图",
+        "光影"
+      ],
+      "h": 246,
+      "ingested_at": "2026-12-24T03:56:17.066Z"
+    },
+    {
+      "id": "taste-cmVmLWZvb2Qt",
+      "file": "ref-food-diag.jpg",
+      "src": "assets/refs/ref-food-diag.jpg",
+      "issue": "TASTE",
+      "en": "TEA & SWEET ON WOOD",
+      "title": "木纹桌上的茶道时光",
+      "scene": "美食静物",
+      "comp": "对角线构图",
+      "lighting": "侧斜自然光",
+      "presetTags": [
+        "光影",
+        "构图"
+      ],
+      "h": 246,
+      "ingested_at": "2026-12-24T03:56:17.734Z"
+    },
+    {
+      "id": "taste-cmVmLWZvb2Qt",
+      "file": "ref-food-tri.jpg",
+      "src": "assets/refs/ref-food-tri.jpg",
+      "issue": "TASTE",
+      "en": "MORNING LATTE BY WINDO",
+      "title": "窗边的晨间拿铁",
+      "scene": "美食静物",
+      "comp": "三角形构图",
+      "lighting": "侧方柔光，暖调低饱和",
+      "presetTags": [
+        "光影",
+        "构图"
+      ],
+      "h": 246,
+      "ingested_at": "2026-12-24T03:56:17.947Z"
+    },
+    {
+      "id": "taste-cmVmLW1pbmlt",
+      "file": "ref-minimal.jpg",
+      "src": "assets/refs/ref-minimal.jpg",
+      "issue": "TASTE",
+      "en": "CONCRETE CALM",
+      "title": "素灰空间的沉静肖像",
+      "scene": "人像",
+      "comp": "三分构图",
+      "lighting": "侧日光硬阴影",
+      "presetTags": [
+        "构图",
+        "光影"
+      ],
+      "h": 246,
+      "ingested_at": "2026-12-24T03:56:18.605Z"
+    },
+    {
+      "id": "taste-cmVmLXN0cmVl",
+      "file": "ref-street.jpg",
+      "src": "assets/refs/ref-street.jpg",
+      "issue": "TASTE",
+      "en": "URBAN MINIMALIST STYLE",
+      "title": "都市街头的简约质感",
+      "scene": "人像",
+      "comp": "三分构图",
+      "lighting": "阴天漫射柔光",
+      "presetTags": [
+        "姿势",
+        "景别"
+      ],
+      "h": 246,
+      "ingested_at": "2026-12-24T03:56:19.470Z"
+    },
+    {
+      "id": "taste-cmVmLW5pZ2h0",
+      "file": "ref-night.jpg",
+      "src": "assets/refs/ref-night.jpg",
+      "issue": "TASTE",
+      "en": "RAINY CITY THOUGHTS",
+      "title": "雨夜都市独思",
+      "scene": "人像",
+      "comp": "框式/留白",
+      "lighting": "暖调侧软光",
+      "presetTags": [
+        "光影",
+        "景别"
+      ],
+      "h": 246,
+      "ingested_at": "2026-12-24T03:56:19.873Z"
+    },
+    {
+      "id": "taste-cmVmLXN1bnNl",
+      "file": "ref-sunset.jpg",
+      "src": "assets/refs/ref-sunset.jpg",
+      "issue": "TASTE",
+      "en": "RIVERSIDE GOLDEN HOUR",
+      "title": "河畔黄昏旅人",
+      "scene": "人像",
+      "comp": "三分构图",
+      "lighting": "暖金侧光",
+      "presetTags": [
+        "光影",
+        "姿势"
+      ],
+      "h": 246,
+      "ingested_at": "2026-12-24T03:56:20.353Z"
+    },
+    {
+      "id": "taste-cmVmLXdpbmRv",
+      "file": "ref-window.jpg",
+      "src": "assets/refs/ref-window.jpg",
+      "issue": "TASTE",
+      "en": "QUIET MOMENT BY OLD WI",
+      "title": "木窗光影中的静谧",
+      "scene": "人像",
+      "comp": "框式/留白",
+      "lighting": "暖调侧方自然光",
+      "presetTags": [
+        "光影",
+        "景别"
+      ],
+      "h": 246,
+      "ingested_at": "2026-12-24T03:56:21.377Z"
+    }
+  ]
+}

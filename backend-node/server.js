@@ -5,6 +5,8 @@ const path = require("path");
 const ROOT_DIR = path.resolve(__dirname, "..");
 const MOBILE_DIR = path.join(ROOT_DIR, "mobile");
 const PROMPTS_DIR = path.join(ROOT_DIR, "prompts");
+const DATA_DIR = path.join(ROOT_DIR, "data");
+const TASTE_PHOTOS_DIR = path.join(DATA_DIR, "photos");
 const ENV_PATH = path.join(__dirname, ".env");
 
 // ===== 1. 轻量读取 .env（零第三方依赖）=====
@@ -34,11 +36,18 @@ const SPEECH_SPEAKER_V3 = process.env.SPEECH_SPEAKER_V3 || "zh_female_vv_uranus_
 const SPEECH_SPEAKER_V2 = process.env.SPEECH_SPEAKER_V2 || "zh_female_vv_uranus_bigtts";
 const DEFAULT_MOCK_MODE = (process.env.DEFAULT_MOCK_MODE || "false").toLowerCase() === "true";
 
-// ===== 2. 读取提示词模板 =====
+// ===== 2. 读取提示词模板（自动注入个人审美画像） =====
 function loadPrompts() {
   const sysPath = path.join(PROMPTS_DIR, "coach_system.md");
   const tplPath = path.join(PROMPTS_DIR, "templates.json");
-  const systemPrompt = fs.existsSync(sysPath) ? fs.readFileSync(sysPath, "utf8") : "";
+  const profilePath = path.join(DATA_DIR, "taste_profile.md");
+  let systemPrompt = fs.existsSync(sysPath) ? fs.readFileSync(sysPath, "utf8") : "";
+  if (fs.existsSync(profilePath)) {
+    const profile = fs.readFileSync(profilePath, "utf8").trim();
+    if (profile) {
+      systemPrompt += `\n\n## 用户个人审美画像（自由拍摄时优先迎合此偏好）\n${profile}\n`;
+    }
+  }
   const templates = fs.existsSync(tplPath) ? JSON.parse(fs.readFileSync(tplPath, "utf8")) : {};
   return { systemPrompt, templates };
 }
@@ -760,6 +769,37 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(502);
       return res.end("Proxy failed");
     }
+  }
+
+  if (req.method === "GET" && urlPath === "/api/taste") {
+    const dbPath = path.join(DATA_DIR, "taste_db.json");
+    const profilePath = path.join(DATA_DIR, "taste_profile.md");
+    let items = [];
+    let profile = "";
+    try {
+      if (fs.existsSync(dbPath)) {
+        items = JSON.parse(fs.readFileSync(dbPath, "utf8")).items || [];
+      }
+      if (fs.existsSync(profilePath)) {
+        profile = fs.readFileSync(profilePath, "utf8");
+      }
+    } catch (_) {}
+    return sendJson(res, 200, { count: items.length, items, profile });
+  }
+
+  if (req.method === "GET" && urlPath.startsWith("/taste-photos/")) {
+    const rel = urlPath.slice("/taste-photos/".length);
+    const photoPath = path.resolve(TASTE_PHOTOS_DIR, rel);
+    if (!photoPath.startsWith(TASTE_PHOTOS_DIR) || !fs.existsSync(photoPath) || fs.statSync(photoPath).isDirectory()) {
+      res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      return res.end("Not Found");
+    }
+    const ext = path.extname(photoPath).toLowerCase();
+    res.writeHead(200, {
+      "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
+      "Cache-Control": "public, max-age=86400",
+    });
+    return fs.createReadStream(photoPath).pipe(res);
   }
 
   if (req.method === "POST" && urlPath === "/api/classify-ref") {
