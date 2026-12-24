@@ -708,10 +708,106 @@ function closeDraftSheet() {
 }
 
 $("draftTile").addEventListener("click", openDraftSheet);
-$("tabMine").addEventListener("click", openDraftSheet);
 $("draftClose").addEventListener("click", closeDraftSheet);
 $("draftMask").addEventListener("click", (e) => {
   if (e.target === $("draftMask")) closeDraftSheet();
+});
+
+/* ---------- 个人审美库与审美画像抽屉（点击底部「我的」或「🎨 审美画像」打开） ---------- */
+let tasteState = { count: 0, items: [], profile: "" };
+
+function formatProfileHtml(md) {
+  if (!md) {
+    return '<div class="taste-loading">暂无审美画像。将 30~50 张照片放入 data/photos 后运行 npm run ingest 即可生成！</div>';
+  }
+  const lines = md
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("# ") && !l.startsWith("> "));
+
+  const stats = [];
+  const bodyLines = [];
+  for (const l of lines) {
+    if (l.startsWith("- **")) {
+      stats.push(l.replace(/^- /, "").replace(/\*\*/g, ""));
+    } else {
+      bodyLines.push(l);
+    }
+  }
+
+  const escapeHtml = (s) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const boldify = (s) => escapeHtml(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+
+  return `
+    <div class="taste-badge-live">● 已注入 AI 副驾大脑 · 拍中优先迎合此口味</div>
+    <div class="taste-stats">
+      ${stats.map((s) => `<span class="taste-stat">${escapeHtml(s)}</span>`).join("")}
+    </div>
+    <div class="taste-summary">
+      ${bodyLines.map((l) => `<p>${boldify(l)}</p>`).join("")}
+    </div>
+  `;
+}
+
+function renderTasteSheet() {
+  $("tasteProfileBox").innerHTML = formatProfileHtml(tasteState.profile);
+  const customItems = state.refs.filter((r) => r.isCustom);
+  const allTaste = [...customItems, ...(tasteState.items || [])];
+  $("tasteDbCount").textContent = `${allTaste.length} 张`;
+
+  const grid = $("tasteGrid");
+  if (allTaste.length === 0) {
+    grid.innerHTML = '<div class="draft-empty-box">暂无入库样张，点「+ AI 识图入库」或运行 ingest 建库</div>';
+    return;
+  }
+  grid.innerHTML = allTaste
+    .map(
+      (it, idx) => `
+      <div class="taste-card" data-taste-idx="${idx}">
+        <img src="${it.src}" alt="${it.title}" loading="lazy" />
+        <div class="taste-card-info">
+          <div class="taste-card-title">${it.title}</div>
+          <div class="taste-card-tags">
+            <i>${it.scene || "人像"}</i>
+            <i>${it.comp || "三分构图"}</i>
+          </div>
+        </div>
+      </div>`
+    )
+    .join("");
+}
+
+function openTasteSheet() {
+  buzz(8);
+  renderTasteSheet();
+  $("tasteMask").classList.add("open");
+}
+function closeTasteSheet() {
+  $("tasteMask").classList.remove("open");
+}
+
+$("tabMine").addEventListener("click", openTasteSheet);
+$("openTasteBtn").addEventListener("click", openTasteSheet);
+$("tasteClose").addEventListener("click", closeTasteSheet);
+$("tasteMask").addEventListener("click", (e) => {
+  if (e.target === $("tasteMask")) closeTasteSheet();
+});
+
+$("tasteGrid").addEventListener("click", async (e) => {
+  const card = e.target.closest("[data-taste-idx]");
+  if (!card) return;
+  const customItems = state.refs.filter((r) => r.isCustom);
+  const allTaste = [...customItems, ...(tasteState.items || [])];
+  const item = allTaste[Number(card.dataset.tasteIdx)];
+  if (!item) return;
+  try {
+    const dataUrl = await toJpegDataUrl(item.src);
+    sessionStorage.setItem("apc_refs", JSON.stringify([{ dataUrl, tags: [] }]));
+    location.href = "camera.html";
+  } catch (_) {
+    toast("带入参考图失败");
+  }
 });
 
 /* ----- 删除：二次确认 + 动画移除 + 可撤销（草稿箱 & AI入库参考图共用） ----- */
@@ -895,16 +991,26 @@ renderDrafts(true);
 renderChips();
 renderWaterfall();
 
-// 加载离线批量建库产物（data/taste_db.json）：新增的个人收藏图会自动并入灵感库
+// 加载离线批量建库产物（data/taste_db.json + data/taste_profile.md）
 fetch("/api/taste")
   .then((r) => (r.ok ? r.json() : null))
   .then((data) => {
-    if (!data || !Array.isArray(data.items) || data.items.length === 0) return;
-    const existingSrc = new Set(state.refs.map((r) => r.src));
-    const added = data.items.filter((it) => it && it.src && !existingSrc.has(it.src));
-    if (added.length > 0) {
-      state.refs = [...added, ...state.refs];
-      renderWaterfall();
+    if (!data) return;
+    tasteState = {
+      count: data.count || 0,
+      items: Array.isArray(data.items) ? data.items : [],
+      profile: data.profile || "",
+    };
+    if (tasteState.items.length > 0) {
+      const existingSrc = new Set(state.refs.map((r) => r.src));
+      const added = tasteState.items.filter((it) => it && it.src && !existingSrc.has(it.src));
+      if (added.length > 0) {
+        state.refs = [...added, ...state.refs];
+        renderWaterfall();
+      }
+    }
+    if ($("tasteMask").classList.contains("open")) {
+      renderTasteSheet();
     }
   })
   .catch(() => {});

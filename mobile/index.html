@@ -89,10 +89,13 @@
             <h2>杂志灵感库</h2>
             <p class="hint">人像 · 建筑 · 美食｜点选 1 张一键复刻，2~3 张拆解构图与光影</p>
           </div>
-          <label class="upload-chip" title="上传任意参考图，豆包 AI 自动识别题材与构图法">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>AI 识图入库
-            <input type="file" id="refUploadInput" accept="image/*" multiple hidden />
-          </label>
+          <div class="lookbook-actions">
+            <button type="button" class="taste-pill-btn" id="openTasteBtn" title="查看 AI 汇总的个人审美画像与审美库">🎨 审美画像</button>
+            <label class="upload-chip" title="上传任意参考图，豆包 AI 自动识别题材与构图法">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>AI 识图入库
+              <input type="file" id="refUploadInput" accept="image/*" multiple hidden />
+            </label>
+          </div>
         </div>
         <!-- 全网杂志灵感实时搜索栏 -->
         <form class="search-bar" id="webSearchForm">
@@ -158,6 +161,30 @@
           </div>
         </div>
         <div class="draft-grid" id="draftGrid"></div>
+      </div>
+    </div>
+
+    <!-- 个人审美档案（审美画像 + 审美库）弹出抽屉 -->
+    <div class="sheet-mask" id="tasteMask">
+      <div class="draft-sheet taste-sheet" id="tasteSheet">
+        <div class="sheet-bar"></div>
+        <div class="sheet-head">
+          <div>
+            <p class="block-eyebrow">AESTHETIC TASTE PROFILE</p>
+            <h3>我的审美库与画像</h3>
+          </div>
+          <button class="sheet-close" id="tasteClose" aria-label="关闭">✕</button>
+        </div>
+        <div class="taste-scroll">
+          <div class="taste-profile-card" id="tasteProfileBox">
+            <div class="taste-loading">正在读取你的个人审美画像...</div>
+          </div>
+          <div class="taste-subhead">
+            <span>已入库审美样本</span>
+            <span class="muted" id="tasteDbCount">0 张</span>
+          </div>
+          <div class="taste-grid" id="tasteGrid"></div>
+        </div>
       </div>
     </div>
 
