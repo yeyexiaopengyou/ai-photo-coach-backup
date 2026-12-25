@@ -18,7 +18,7 @@
       <header class="top reveal" style="--d:0">
         <div class="mark"><span class="mark-dot"></span>PHOTO&nbsp;COACH</div>
         <button class="pet" id="pet" aria-label="切换搭子形象">
-          <span class="pet-face" id="petFace">🐱</span>
+          <span class="pet-face" id="petFace">AI</span>
           <span class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i></span>
         </button>
       </header>
@@ -64,9 +64,9 @@
       <section class="duo reveal" style="--d:3">
         <button class="tile retouch" id="retouchCard">
           <div class="mini-sliders" aria-hidden="true">
-            <div class="ms"><em>曝光</em><span><b style="--c:#e8c98a;--t:4.2s"></b></span></div>
-            <div class="ms"><em>色温</em><span><b style="--c:#8aa4ff;--t:5.1s"></b></span></div>
-            <div class="ms"><em>对比</em><span><b style="--c:#ff9ab5;--t:3.6s"></b></span></div>
+            <div class="ms"><em>曝光</em><span><b style="--c:#c6a97c;--t:4.2s"></b></span></div>
+            <div class="ms"><em>色温</em><span><b style="--c:#93a48f;--t:5.1s"></b></span></div>
+            <div class="ms"><em>对比</em><span><b style="--c:#b08a7a;--t:3.6s"></b></span></div>
           </div>
           <div class="tile-txt"><h3>导入修图</h3><p>多光标同步调色</p></div>
         </button>
@@ -90,7 +90,7 @@
             <p class="hint">人像 · 建筑 · 美食｜点选 1 张一键复刻，2~3 张拆解构图与光影</p>
           </div>
           <div class="lookbook-actions">
-            <button type="button" class="taste-pill-btn" id="openTasteBtn" title="查看 AI 汇总的个人审美画像与审美库">🎨 审美画像</button>
+            <button type="button" class="taste-pill-btn" id="openTasteBtn" title="查看 AI 汇总的个人审美画像与审美库">审美画像</button>
             <label class="upload-chip" title="上传任意参考图，豆包 AI 自动识别题材与构图法">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>AI 识图入库
               <input type="file" id="refUploadInput" accept="image/*" multiple hidden />
@@ -108,9 +108,19 @@
         <div class="chips scene-chips" id="sceneChips"></div>
         <!-- 第二维：几何构图法则（怎么拍，可交叉叠加筛选） -->
         <div class="chips comp-chips" id="compChips"></div>
+        <!-- 原创拍照攻略（原创文字步骤 + 灵感库样张封面，不引用第三方笔记图片） -->
+        <div class="block-head guide-head">
+          <div>
+            <p class="block-eyebrow">PHOTO GUIDES</p>
+            <h2>拍照攻略</h2>
+            <p class="hint">原创步骤卡，配灵感库样张作示范。点「带这张去拍」可把样张带进相机复刻；想复刻某位博主的拍法，可自行截图后用「AI 识图入库」导入参考图。</p>
+          </div>
+        </div>
+        <div class="guide-grid" id="guideGrid"></div>
+
         <div class="waterfall" id="waterfall"></div>
         <div class="load-more-wrap">
-          <button type="button" class="load-more-btn" id="loadMoreBtn">🌐 探索全网更多灵感</button>
+          <button type="button" class="load-more-btn" id="loadMoreBtn">探索全网更多灵感</button>
         </div>
       </section>
 
@@ -156,7 +166,7 @@
           </div>
           <div class="sheet-head-actions">
             <button class="clear-all-btn" id="clearAllBtn">清空</button>
-            <a href="retouch.html" class="try-retouch-btn">🪄 样张试修</a>
+            <a href="retouch.html" class="try-retouch-btn">样张试修 样张试修</a>
             <button class="sheet-close" id="draftClose" aria-label="关闭">✕</button>
           </div>
         </div>

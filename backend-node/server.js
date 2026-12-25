@@ -60,6 +60,16 @@ function normalizeDataUrl(b64) {
   return `data:image/jpeg;base64,${b64}`;
 }
 
+// 把前端传来的最近几轮对话拼成文本。内容来自客户端，只当作对话记录。
+function formatHistory(history) {
+  if (!Array.isArray(history) || history.length === 0) return "";
+  const lines = history
+    .slice(-8)
+    .filter((h) => h && typeof h.text === "string" && h.text.trim())
+    .map((h) => `${h.role === "assistant" ? "你" : "用户"}：${h.text.trim().slice(0, 200)}`);
+  return lines.length ? `【前面的对话记录】\n${lines.join("\n")}\n【本次】\n` : "";
+}
+
 function buildUserText(reqBody, templates) {
   const mode = reqBody.mode || "proactive";
   const question = (reqBody.question || "").trim();
@@ -69,8 +79,8 @@ function buildUserText(reqBody, templates) {
   if (mode === "qa" && question) {
     const tpl =
       templates.qa_instruction_template ||
-      "用户正在拍照并向你提问：「{question}」。请结合当前画面直接回答，并给出 1 句简短调整建议（总计 25 字以内，口语化）。";
-    return tpl.replace("{question}", question);
+      "用户正在拍照并和你通话：「{question}」。请结合当前画面和前面的对话，先回应用户的想法，再给一个具体动作，总共 2 到 3 句，口语化。";
+    return formatHistory(reqBody.history) + tpl.replace("{question}", question);
   }
 
   if (refMode === "full_clone" && refs.length >= 1) {
@@ -239,7 +249,7 @@ async function callDoubaoResponses(reqBody) {
   const payload = {
     model: chosenModel,
     reasoning: { effort: "minimal" },
-    max_output_tokens: reqBody.deep_mode ? 220 : 80,
+    max_output_tokens: reqBody.mode === "qa" ? 260 : reqBody.deep_mode ? 220 : 80,
     store: false,
     input: [
       {

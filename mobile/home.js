@@ -41,7 +41,7 @@ function toJpegDataUrl(src, maxW = 640) {
   $("eyebrow").textContent = map;
 })();
 
-const PETS = ["🐱", "🐶", "🐰", "🦊"];
+const PETS = ["AI", "AI", "AI", "AI"];
 const LINES = [
   "我给你当摄影副驾，开口就能问。",
   "选张喜欢的参考图，我帮你一键复刻。",
@@ -403,7 +403,7 @@ function renderWaterfall() {
       `<div class="waterfall-empty">${
         state.webQuery
           ? `未找到「${state.webQuery}」相关灵感，换个关键词试试`
-          : `当前「${state.sceneFilter} × ${state.compFilter}」暂无本地样张<br/>点下方「🌐 探索全网更多灵感」直接全网拉取！`
+          : `当前「${state.sceneFilter} × ${state.compFilter}」暂无本地样张<br/>点下方「探索全网更多灵感 探索全网更多灵感」直接全网拉取！`
       }</div>`;
     updateSelectionUI();
     return;
@@ -426,7 +426,7 @@ function renderWaterfall() {
       ? "AI 识别构图中..."
       : `${ref.issue || "AI"} · ${ref.scene || "人像"}`;
     const delBtn = ref.isCustom
-      ? `<button type="button" class="ref-del-btn" data-del-ref="${ref.id}" title="删除该入库参考图">🗑</button>`
+      ? `<button type="button" class="ref-del-btn" data-del-ref="${ref.id}" title="删除该入库参考图">删除</button>`
       : "";
     item.innerHTML =
       `<img src="${ref.src}" alt="${ref.title}" decoding="async" />` +
@@ -674,7 +674,7 @@ function renderDraftSheet() {
   const grid = $("draftGrid");
   if (drafts.length === 0) {
     grid.innerHTML =
-      `<div class="draft-empty-box">草稿箱还是空的~<br/>去拍一张照片，或点右上角「🪄 样张试修」直接体验多光标自动调色！</div>`;
+      `<div class="draft-empty-box">草稿箱还是空的~<br/>去拍一张照片，或点右上角「样张试修 样张试修」直接体验多光标自动调色！</div>`;
     return;
   }
   grid.innerHTML = drafts
@@ -688,9 +688,9 @@ function renderDraftSheet() {
             <span class="draft-time">${formatShortTime(d.ts)}</span>
           </div>
           <div class="draft-btns">
-            <button class="draft-btn gold" data-retouch="${d.id}">🪄 调色</button>
+            <button class="draft-btn gold" data-retouch="${d.id}">样张试修 调色</button>
             <button class="draft-btn" data-dl="${d.id}">⬇ 保存</button>
-            <button class="draft-btn del" data-del="${d.id}">🗑 删除</button>
+            <button class="draft-btn del" data-del="${d.id}">删除 删除</button>
           </div>
         </div>
       </div>`
@@ -713,7 +713,7 @@ $("draftMask").addEventListener("click", (e) => {
   if (e.target === $("draftMask")) closeDraftSheet();
 });
 
-/* ---------- 个人审美库与审美画像抽屉（点击底部「我的」或「🎨 审美画像」打开） ---------- */
+/* ---------- 个人审美库与审美画像抽屉（点击底部「我的」或「审美画像」打开） ---------- */
 let tasteState = { count: 0, items: [], profile: "" };
 
 function formatProfileHtml(md) {
@@ -845,7 +845,7 @@ async function fetchWebInspiration(reset = false) {
   const goBtn = $("webSearchBtn");
   loadBtn.disabled = true;
   goBtn.disabled = true;
-  loadBtn.textContent = "正在全网检索高清灵感...";
+  loadBtn.textContent = "正在检索灵感...";
 
   if (reset) {
     state.webPage = 1;
@@ -874,7 +874,7 @@ async function fetchWebInspiration(reset = false) {
     state.webLoading = false;
     loadBtn.disabled = false;
     goBtn.disabled = false;
-    loadBtn.textContent = state.webPage > 0 ? "🔄 加载下一批全网灵感" : "🌐 探索全网更多灵感";
+    loadBtn.textContent = state.webPage > 0 ? "切换 加载下一批全网灵感" : "探索全网更多灵感 探索全网更多灵感";
   }
 }
 
@@ -892,7 +892,7 @@ $("webSearchInput").addEventListener("input", () => {
     state.webQuery = "";
     state.webResults = [];
     state.webPage = 0;
-    $("loadMoreBtn").textContent = "🌐 探索全网更多灵感";
+    $("loadMoreBtn").textContent = "探索全网更多灵感 探索全网更多灵感";
     renderWaterfall();
   }
 });
@@ -903,7 +903,7 @@ $("webSearchClear").addEventListener("click", () => {
   state.webQuery = "";
   state.webResults = [];
   state.webPage = 0;
-  $("loadMoreBtn").textContent = "🌐 探索全网更多灵感";
+  $("loadMoreBtn").textContent = "探索全网更多灵感 探索全网更多灵感";
   renderWaterfall();
 });
 
@@ -914,7 +914,7 @@ $("loadMoreBtn").addEventListener("click", () => {
 function resetConfirmButtons() {
   document.querySelectorAll(".draft-btn.del.confirm").forEach((b) => {
     b.classList.remove("confirm");
-    b.textContent = "🗑 删除";
+    b.textContent = "删除 删除";
   });
 }
 
@@ -945,7 +945,7 @@ $("draftGrid").addEventListener("click", (e) => {
       delBtn.classList.add("confirm");
       delBtn.textContent = "确认删除";
       setTimeout(() => {
-        if (delBtn.isConnected) { delBtn.classList.remove("confirm"); delBtn.textContent = "🗑 删除"; }
+        if (delBtn.isConnected) { delBtn.classList.remove("confirm"); delBtn.textContent = "删除 删除"; }
       }, 2600);
       return;
     }
@@ -985,6 +985,117 @@ $("draftGrid").addEventListener("click", (e) => {
     location.href = "retouch.html";
   }
 });
+
+/* ---------- 原创拍照攻略（原创文字步骤 + 灵感库样张封面，不引用第三方笔记图片） ---------- */
+(function renderGuides() {
+  const grid = $("guideGrid");
+  if (!grid) return;
+  // match：按 题材 / 构图 / 标题或光线关键词，从灵感库内置样张里挑封面
+  const guides = [
+    {
+      kicker: "人像 · 显腿长", title: "低机位全身照",
+      steps: ["手机压到腰部以下，镜头略微仰拍", "被拍者一脚向前，脚尖贴近画面底边", "头顶留一拳空隙，再按快门", "连拍几张，挑腿线最直的一张"],
+      tag: "机位：低 · 仰拍",
+      when: "街拍、广场、台阶前", light: "顺光或柔和天光", pitfall: "仰角超过 20 度会拍到下巴和鼻孔",
+      match: { scene: "人像", hint: "低机位" },
+    },
+    {
+      kicker: "人像 · 光线", title: "窗边侧光肖像",
+      steps: ["让被拍者站在窗边侧面四十五度", "脸转向亮的一侧，眼里留高光", "避开正面顶光，背景别比脸更亮", "点按脸部测光，再略降曝光保留层次"],
+      tag: "光线：侧窗柔光",
+      when: "咖啡馆、茶室、家中窗边", light: "上午或午后的散射窗光", pitfall: "室内顶灯会混色，先关掉",
+      match: { scene: "人像", hint: "侧窗" },
+    },
+    {
+      kicker: "建筑 · 对称", title: "中轴对称拍法",
+      steps: ["先开网格确认中线对齐建筑轴线", "镜头放低，让线条向中心汇聚", "前后各留一段空地，画面更稳"],
+      tag: "构图：对称引导线",
+      when: "寺庙、美术馆、长廊", light: "阴天或日落前的均匀光", pitfall: "手机稍歪，中线就会偏，拍前先看水平线",
+      match: { scene: "建筑空间", comp: "对称/引导线" },
+    },
+    {
+      kicker: "美食 · 俯拍", title: "餐桌四十五度俯拍",
+      steps: ["手机距餐盘约一臂，俯拍四十五度", "主菜放三分线，配菜成三角形", "靠窗一侧留光，别开闪光灯"],
+      tag: "景别：近景特写",
+      when: "餐厅、咖啡店、家中餐桌", light: "靠窗自然光", pitfall: "暖色顶灯会让食物发黄，换到窗边",
+      match: { scene: "美食静物", hint: "俯拍" },
+    },
+    {
+      kicker: "夜景 · 港风", title: "霓虹夜景人像",
+      steps: ["先对焦人脸，再轻触屏幕压暗背景", "让霓虹在身后形成色块而非直射脸", "开连拍选闭眼率最低的一张", "双手抵住身体或靠墙，减少手抖"],
+      tag: "光线：冷暖霓虹",
+      when: "夜市、街头招牌下", light: "招牌灯与路灯", pitfall: "光线暗时手一抖就糊，快门前停一下",
+      match: { scene: "人像", hint: "霓虹" },
+    },
+    {
+      kicker: "自拍 · 角度", title: "前置自拍不显胖",
+      steps: ["手机举到眼上十厘米，镜头略向下", "下巴微收、脖子前伸，避免双下巴", "背景留白，人脸放画面上三分线"],
+      tag: "机位：高位俯拍",
+      when: "室内、咖啡馆、街边", light: "面朝柔光，避开头顶光", pitfall: "手机离脸太近会有广角变形，保持一臂",
+      match: { scene: "人像", comp: "框式/留白" },
+    },
+  ];
+
+  // 只用内置样张作封面（排除用户自己入库的图），按得分取最高，平分取靠前的
+  function pickCover(m) {
+    let best = null;
+    let bestScore = 0;
+    state.refs.forEach((r) => {
+      if (r.isCustom || r.analyzing || !r.src) return;
+      let s = 0;
+      if (m.scene && r.scene === m.scene) s += 2;
+      if (m.comp && r.comp === m.comp) s += 2;
+      if (m.hint && `${r.title || ""}${r.lighting || ""}`.includes(m.hint)) s += 4;
+      if (s > bestScore) { best = r; bestScore = s; }
+    });
+    return best;
+  }
+
+  grid.innerHTML = guides.map((g) => {
+    const cover = pickCover(g.match);
+    const coverHtml = cover
+      ? `<div class="guide-cover"><img src="${cover.src}" alt="${cover.title}" loading="lazy" decoding="async" /><span class="guide-cover-tag">${cover.issue} · ${cover.comp}</span></div>`
+      : "";
+    const goBtn = cover
+      ? `<button type="button" class="guide-go" data-guide-ref="${cover.id}">带这张去拍</button>`
+      : "";
+    return `
+    <article class="guide-card">
+      ${coverHtml}
+      <div class="guide-body">
+        <div class="guide-kicker">${g.kicker}</div>
+        <h3 class="guide-title">${g.title}</h3>
+        <ol class="guide-steps">${g.steps.map((s) => `<li>${s}</li>`).join("")}</ol>
+        <dl class="guide-meta">
+          <dt>适用</dt><dd>${g.when}</dd>
+          <dt>光线</dt><dd>${g.light}</dd>
+          <dt>避坑</dt><dd>${g.pitfall}</dd>
+        </dl>
+        <div class="guide-foot">
+          <span class="guide-tag">${g.tag}</span>
+          ${goBtn}
+        </div>
+      </div>
+    </article>`;
+  }).join("");
+
+  // 点「带这张去拍」：把封面样张作为参考图带进相机（与审美库同一条链路）
+  grid.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-guide-ref]");
+    if (!btn) return;
+    const ref = state.refs.find((r) => r.id === btn.dataset.guideRef);
+    if (!ref) return;
+    buzz(8);
+    try {
+      const dataUrl = await toJpegDataUrl(ref.src);
+      if (!dataUrl) throw new Error("empty");
+      sessionStorage.setItem("apc_refs", JSON.stringify([{ dataUrl, tags: [] }]));
+      location.href = "camera.html";
+    } catch (_) {
+      toast("带入参考图失败");
+    }
+  });
+})();
 
 renderDrafts(true);
 

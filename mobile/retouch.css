@@ -309,3 +309,61 @@ button, a, input { font-family: inherit; color: inherit; }
   transition: transform 0.45s var(--spring), opacity 0.25s; pointer-events: none;
 }
 .toast.show { transform: translate(-50%, 0); opacity: 1; }
+
+/* ===== Apple-style override ===== */
+:root{--bg:#f5f5f7;--panel:#fff;--ink:#1d1d1f;--mute:#6e6e73;--gold:#0066cc;--line:rgba(0,0,0,.08);--spring:cubic-bezier(.22,1,.36,1)}
+body{letter-spacing:-.01em}
+.app{background:var(--bg)}
+.top-bar{background:transparent;border-bottom:none}
+.nav-pill{background:#fff;border-color:var(--line)}
+.eyebrow{color:var(--mute)}
+.save-pill{color:#fff;background:#0066cc;box-shadow:none}
+.photo-box{background:#e8e8ed;border-color:var(--line);box-shadow:none}
+.swarm-hud{background:rgba(255,255,255,.85);border:1px solid var(--line);color:var(--ink);box-shadow:none}
+.swarm-hud.running{border-color:rgba(0,102,204,.4);box-shadow:none}
+.swarm-dots i{background:#0066cc;box-shadow:none}
+.orig-badge{background:rgba(0,0,0,.6);color:#fff;border:none}
+.compare-btn{background:rgba(255,255,255,.85);border-color:var(--line);color:var(--ink)}
+.s-chip{background:#fff;border-color:var(--line);color:var(--mute)}
+.s-chip.active{background:rgba(0,102,204,.08);border-color:rgba(0,102,204,.4);color:#0066cc}
+.run-ai-btn{background:#0066cc;border:none;color:#fff}
+.plan-section{background:transparent;border-top:none}
+.plan-item{background:#fff;border-color:var(--line);box-shadow:none}
+.plan-item.active-drag{border-color:rgba(0,102,204,.4);background:#fff;box-shadow:0 6px 20px rgba(0,0,0,.08)}
+.c-dot{background:#0066cc;box-shadow:none}
+.plan-val{color:#1d1d1f}
+.switch.on{background:#34c759}
+.switch.on::after{background:#fff}
+.track-rail{background:rgba(0,0,0,.12)}
+.track-fill{background:#0066cc;box-shadow:none}
+.track-thumb{background:#fff;border-color:#fff;box-shadow:0 1px 6px rgba(0,0,0,.25)}
+.plan-item.active-drag .track-thumb{border-color:#0066cc}
+.plan-item.active-drag .track-thumb::after{border-color:#0066cc}
+.ai-cursor-tag{background:#1d1d1f;color:#fff;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.cursor-ptr{filter:drop-shadow(0 3px 8px rgba(0,0,0,.35))}
+.toast{background:rgba(29,29,31,.92);border:none;color:#fff}
+.reset-btn{background:#fff;border-color:var(--line);color:var(--mute)}
+
+/* ===== Stage 3: luxury retouch motion ===== */
+body{background:#f3efe9}
+.app{background:linear-gradient(180deg,#f7f3ec,#f1ece4)}
+.photo-box{border-radius:26px;background:#242019;box-shadow:0 28px 54px -24px rgba(70,54,28,.5),inset 0 1px 0 rgba(255,255,255,.12);border-color:rgba(120,100,64,.18)}
+.save-pill,.run-ai-btn{background:linear-gradient(135deg,#c9a86a,#9c7a44);box-shadow:0 12px 24px -10px rgba(156,122,68,.65);transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+.save-pill:active,.run-ai-btn:active{transform:scale(.94)}
+.s-chip.active{background:rgba(176,141,87,.13);border-color:rgba(176,141,87,.5);color:#8a6a3b;font-weight:700}
+.swarm-hud.running{border-color:rgba(176,141,87,.55);box-shadow:0 0 0 4px rgba(176,141,87,.12)}
+.swarm-dots i{background:linear-gradient(135deg,#c9a86a,#7fb69a);box-shadow:0 0 8px rgba(176,141,87,.6)}
+.plan-item{border-radius:20px;background:rgba(255,255,255,.85);backdrop-filter:blur(10px);border-color:rgba(120,100,64,.14);box-shadow:0 12px 26px -18px rgba(80,62,35,.3);animation:itemIn .55s cubic-bezier(.22,1,.36,1) both}
+.plan-item:nth-child(2){animation-delay:.07s}.plan-item:nth-child(3){animation-delay:.14s}.plan-item:nth-child(4){animation-delay:.21s}
+@keyframes itemIn{from{opacity:0;transform:translateY(14px) scale(.99)}to{opacity:1;transform:none}}
+.plan-item.active-drag{border-color:rgba(176,141,87,.6);box-shadow:0 16px 32px -16px rgba(160,124,70,.5)}
+.c-dot{background:linear-gradient(135deg,#c9a86a,#7fb69a);box-shadow:0 0 10px rgba(176,141,87,.55)}
+.track-fill{background:linear-gradient(90deg,#a07c46,#c9a86a,#7fb69a);box-shadow:0 0 12px rgba(176,141,87,.45)}
+.track-thumb{border-color:#fff;box-shadow:0 2px 10px rgba(60,48,28,.35)}
+.plan-item.active-drag .track-thumb::after{border-color:#b08d57}
+.switch.on{background:linear-gradient(135deg,#7fb69a,#5b8a72)}
+.ai-cursor-tag{background:linear-gradient(135deg,#2b2620,#454034);color:#f3ead9;box-shadow:0 10px 24px -8px rgba(60,48,28,.6)}
+.toast{background:rgba(33,29,24,.94)}
+@media (prefers-reduced-motion:reduce){.plan-item{animation:none!important}}
+
+

@@ -1,6 +1,6 @@
 const API_BASE = window.location.origin.startsWith("http") ? "" : "http://localhost:5173";
 const ALL_TAGS = ["构图", "光影", "姿势", "景别"];
-const PETS = ["🐱", "🐶", "🐰", "🦊"];
+const PETS = ["AI", "AI", "AI", "AI"];
 
 const CUE_GLYPHS = {
   arrow_left: "←",
@@ -20,7 +20,7 @@ const state = {
   facingMode: "environment",
   ttsEnabled: true,
   autoEnabled: true, // 默认开启：像真人摄影师一样主动看画面给建议
-  handsFreeMic: true, // 默认开启：随时直接开口插嘴提问，无需按键
+  handsFreeMic: false, // 默认关闭：避免 TTS 外放自触发与被拍者说话误唤醒，点麦克风再开
   analyzing: false,
   lastAnalyzeTs: 0,
   stableSince: 0,
@@ -32,6 +32,21 @@ const state = {
   ttsAbort: null,
   recog: null,
   references: [], // { id, dataUrl, tags: [] }
+  analyzeSeq: 0,
+  analyzeAbort: null,
+  lastInstruction: "",
+  speaking: false,
+  speakSeq: 0, // 每次播报/停止都 +1，旧播报的回调据此判断自己是否已过期
+  lastSpokenText: "", // 正在播（或刚播完）的文本，用来过滤麦克风收到的回声
+  speechEndTs: 0,
+  userTalkUntil: 0, // 用户开口后一小段时间内，不主动插话
+  qaPending: false, // 正在回答用户的提问
+  qaQuestion: "", // 在途 qa 请求对应的问题；被打断时撤回并并入用户接下来说的话
+  lastQaKey: "", // 最近一次 QA 去重键
+  speakLocked: false, // 播报锁：避免同一轮重复 speak
+  analyzeMode: "",
+  convo: [], // 最近几轮对话 { role: "user" | "assistant", text }
+  recogFails: 0,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -76,6 +91,7 @@ const els = {
 
 // ===== 1. 真人语音播报（优先豆包 V3 真人 TTS，自动无缝回退本地最自然中文女声，支持毫秒级打断）=====
 function stopSpeech() {
+  state.speakSeq++; // 让被打断的旧播报回调失效
   if (state.ttsAbort) {
     state.ttsAbort.abort();
     state.ttsAbort = null;
@@ -88,7 +104,78 @@ function stopSpeech() {
   if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
   }
+  if (state.speaking) state.speechEndTs = Date.now();
+  state.speaking = false;
   els.voiceEq.classList.remove("speaking");
+}
+
+function finishSpeech(seq) {
+  if (seq !== state.speakSeq) return;
+  state.speaking = false;
+  state.speakLocked = false;
+  state.speechEndTs = Date.now();
+  els.voiceEq.classList.remove("speaking");
+}
+
+// ===== 通话式打断：播报期间麦克风保持监听，靠文本相似度过滤 AI 自己的回声 =====
+function normText(s) {
+  return String(s || "").replace(/[\s\uff0c\u3002\uff01\uff1f\u3001,.!?\u300c\u300d\u201c\u201d"'\uff1b;\uff1a:\u2026]/g, "");
+}
+function isEchoOfSpeech(transcript) {
+  const a = normText(transcript);
+  const b = normText(state.lastSpokenText);
+  if (!a || !b) return false;
+  if (a.length < 4 || b.length < 4) return a === b;
+  if (a === b) return true;
+  // 只保留“几乎整句都一致”这一种情况，避免用户只说几个词也被误判成回声
+  if (a.length < b.length * 0.8 || a.length > b.length * 1.25) return false;
+  let same = 0;
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) if (a[i] === b[i]) same++;
+  return same / n >= 0.9;
+}
+
+// 用户开口：立刻停掉播报和在途的建议/回答，并暂缓主动插话
+function cancelInflight(fromText) {
+  if (state.analyzing) {
+    if (state.analyzeAbort) state.analyzeAbort.abort();
+    state.analyzeSeq++;
+    state.analyzing = false;
+  }
+
+  if (state.analyzeMode !== "qa") return;
+  state.qaPending = false;
+  const q = state.qaQuestion;
+  state.qaQuestion = "";
+  state.lastQaKey = "";
+  if (!q) return;
+
+  // 撤回还没答出来的提问；语音打断时把它并回缓冲，和用户接下来说的合成一句再问
+  const last = state.convo[state.convo.length - 1];
+  if (last && last.role === "user") state.convo.pop();
+  if (!fromText) queueUserUtterance(q);
+}
+function onUserSpeech(fromText = false) {
+  state.userTalkUntil = Date.now() + 2500;
+  stopSpeech();
+  cancelInflight(fromText);
+}
+function restoreUtterance(text) {
+  const t = String(text || "").trim();
+  if (!t) return;
+  utterBuf = utterBuf ? `${t}，${utterBuf}` : t;
+  els.textAskInput.value = utterBuf;
+  clearTimeout(utterTimer);
+  armUtterFlush();
+}
+function armUtterFlush() {
+  clearTimeout(utterTimer);
+  utterTimer = setTimeout(() => {
+    const q = utterBuf;
+    utterBuf = "";
+    els.textAskInput.value = "";
+    if (q) triggerAnalyze("qa", q);
+  }, 1000);
 }
 
 function pickBestLocalZhVoice() {
@@ -108,7 +195,12 @@ if ("speechSynthesis" in window) {
 
 async function speak(text) {
   if (!state.ttsEnabled || !text) return;
+  if (state.speakLocked) return;
+  state.speakLocked = true;
   stopSpeech();
+  const seq = ++state.speakSeq;
+  state.speaking = true;
+  state.lastSpokenText = text;
   els.voiceEq.classList.add("speaking");
 
   // 1) 优先调用后端豆包语音大模型 /api/tts
@@ -129,11 +221,11 @@ async function speak(text) {
       state.currentAudio = audio;
       audio.onended = () => {
         URL.revokeObjectURL(url);
-        els.voiceEq.classList.remove("speaking");
+        finishSpeech(seq);
       };
       audio.onerror = () => {
         URL.revokeObjectURL(url);
-        els.voiceEq.classList.remove("speaking");
+        finishSpeech(seq);
       };
       await audio.play();
       return;
@@ -143,17 +235,18 @@ async function speak(text) {
   }
 
   // 2) 兜底：优选系统自然中文语音（如微软晓晓 Natural）
+  if (seq !== state.speakSeq) return;
   if ("speechSynthesis" in window) {
     const utter = new SpeechSynthesisUtterance(text);
     const best = pickBestLocalZhVoice();
     if (best) utter.voice = best;
     utter.lang = "zh-CN";
     utter.rate = 1.06;
-    utter.onend = () => els.voiceEq.classList.remove("speaking");
-    utter.onerror = () => els.voiceEq.classList.remove("speaking");
+    utter.onend = () => finishSpeech(seq);
+    utter.onerror = () => finishSpeech(seq);
     window.speechSynthesis.speak(utter);
   } else {
-    els.voiceEq.classList.remove("speaking");
+    finishSpeech(seq);
   }
 }
 
@@ -255,6 +348,11 @@ function frameDistance(a, b) {
 
 setInterval(() => {
   if (!state.autoEnabled || !state.cameraReady || !els.video.videoWidth || state.analyzing) return;
+  // 通话式：用户在说话、AI 在回答或正在播报时不主动插话
+  if (state.speaking || state.qaPending || Date.now() < state.userTalkUntil) {
+    state.stableSince = 0;
+    return;
+  }
 
   diffCtx.drawImage(els.video, 0, 0, 48, 36);
   const cur = new Uint8ClampedArray(diffCtx.getImageData(0, 0, 48, 36).data);
@@ -267,7 +365,7 @@ setInterval(() => {
     if (motionDiff < 10) {
       if (!state.stableSince) state.stableSince = now;
       const stableMs = now - state.stableSince;
-      const cooldownLeft = Math.max(0, 5500 - (now - state.lastAnalyzeTs));
+      const cooldownLeft = Math.max(0, 5500 - (now - state.lastAnalyzeTs), 4000 - (now - state.speechEndTs));
 
       if (sceneChangeFromLast < 9 && state.lastAnalyzedFrame) {
         els.stabilityText.textContent = "画面未移动 · 挪动机位后继续指导";
@@ -306,10 +404,33 @@ function getRefPayload() {
   };
 }
 
+function pushConvo(role, text) {
+  const t = String(text || "").trim();
+  if (!t) return;
+  state.convo.push({ role, text: t.slice(0, 200) });
+  if (state.convo.length > 12) state.convo.splice(0, state.convo.length - 12);
+}
+
 async function triggerAnalyze(mode = "proactive", question = null) {
   if (state.analyzing && mode === "proactive") return;
+  const seq = ++state.analyzeSeq;
+  if (state.analyzeAbort) state.analyzeAbort.abort();
+  const abortCtrl = new AbortController();
+  state.analyzeAbort = abortCtrl;
   state.analyzing = true;
+  state.analyzeMode = mode;
   state.lastAnalyzeTs = Date.now();
+  const history = state.convo.slice(-8); // 不含本次提问
+  if (mode === "qa") {
+    const qKey = normText(question || "");
+    if (state.qaPending || (qKey && qKey === state.lastQaKey)) return;
+    state.qaPending = true;
+    state.qaQuestion = question || "";
+    state.lastQaKey = qKey;
+    pushConvo("user", question);
+  }
+  const sentFrame = state.cameraReady && els.video.videoWidth ? (() => { diffCtx.drawImage(els.video, 0, 0, 48, 36); return new Uint8ClampedArray(diffCtx.getImageData(0, 0, 48, 36).data); })() : null;
+  const prevInstruction = state.lastInstruction;
 
   const modeLabel = mode === "qa" ? "回应你的提问" : "主动实时建议";
   if (mode === "qa") {
@@ -324,6 +445,9 @@ async function triggerAnalyze(mode = "proactive", question = null) {
     ref_mode,
     references,
     mock_mode: els.mockToggle.checked,
+    prev_instruction: prevInstruction,
+    facing_mode: state.facingMode,
+    history,
   };
 
   try {
@@ -331,19 +455,50 @@ async function triggerAnalyze(mode = "proactive", question = null) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      signal: abortCtrl.signal,
     });
+    if (seq !== state.analyzeSeq) return;
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
+    if (seq !== state.analyzeSeq || abortCtrl.signal.aborted) return;
+    if (sentFrame && state.cameraReady && els.video.videoWidth && state.lastAnalyzedFrame) {
+      diffCtx.drawImage(els.video, 0, 0, 48, 36);
+      const nowFrame = new Uint8ClampedArray(diffCtx.getImageData(0, 0, 48, 36).data);
+      if (frameDistance(nowFrame, sentFrame) > 35 && mode === "proactive") {
+        els.stabilityText.textContent = "画面已变动 · 已跳过过期建议";
+        return;
+      }
+    }
+    let instruction = data.instruction || "";
+    let overlay = data.overlay;
+    let overlayLabel = data.overlay_label;
+    let petMood = data.pet_mood;
+    const hasMove = /(左|右|往前|后退|靠近|推近|拉远|压低|抬高|仰|俯)/.test(instruction);
+    if (overlay === "shutter_ready" && hasMove && mode === "proactive") {
+      overlay = /左/.test(instruction) ? "arrow_left" : /右/.test(instruction) ? "arrow_right" : "level_line";
+      overlayLabel = /左/.test(instruction) ? "向左微调" : /右/.test(instruction) ? "向右微调" : "保持水平稳定";
+      petMood = "guide";
+    }
+    state.lastInstruction = instruction;
+    pushConvo("assistant", instruction);
     const tag = data.used_mock ? `${modeLabel} · 演示` : modeLabel;
-    updateCoach(tag, data.instruction, data.overlay, data.overlay_label, data.pet_mood);
-    speak(data.instruction);
+    updateCoach(tag, instruction, overlay, overlayLabel, petMood);
+    speak(instruction);
   } catch (err) {
-    const fallback =
-      mode === "qa" ? "手机再压低一点，人往右半步更出片！" : "往左移半步，手机压低一点显腿长";
-    updateCoach(`${modeLabel} · 离线兜底`, fallback, "arrow_left", "向左微调", "guide");
-    speak(fallback);
+    if (seq !== state.analyzeSeq || abortCtrl.signal.aborted) return;
+    // 请求失败时不再播与画面无关的固定动作指令，避免误导
+    if (mode === "qa") {
+      const msg = "刚才没连上，你再说一遍";
+      updateCoach(`${modeLabel} · 连接失败`, msg, "none", "", "guide");
+      speak(msg);
+    } else {
+      els.stabilityText.textContent = "网络不稳 · 稍后自动重试";
+    }
   } finally {
-    state.analyzing = false;
+    if (seq === state.analyzeSeq) {
+      state.analyzing = false;
+      if (mode === "qa") state.qaPending = false;
+    }
   }
 }
 
@@ -402,13 +557,20 @@ els.shutterBtn.addEventListener("click", () => {
     title: state.references.length ? "同款复刻" : "随手抓拍",
     ts: Date.now(),
   });
+  const failed = [];
+  try {
+    sessionStorage.setItem("apc_retouch_src", fullPhoto);
+  } catch (_) { failed.push("session"); }
   try {
     localStorage.setItem("apc_drafts", JSON.stringify(drafts.slice(0, 12)));
-    sessionStorage.setItem("apc_retouch_src", fullPhoto);
-  } catch (_) {}
-
-  refreshAlbumThumb();
-  updateCoach("已拍下保存", "这张抓得很稳！已存入草稿箱，可继续拍或回首页修图", "shutter_ready", "已存入相册草稿", "happy");
+  } catch (_) { failed.push("drafts"); }
+  const stored = JSON.parse(localStorage.getItem("apc_drafts") || "[]").some((d) => d.id === drafts[0].id);
+  if (!stored || failed.length) {
+    updateCoach("保存失败", "草稿箱已满或浏览器存储不足，请先删除旧草稿后重试", "none", "", "guide");
+  } else {
+    refreshAlbumThumb();
+    updateCoach("已拍下保存", "这张已存入草稿箱，可继续拍或回首页修图", "shutter_ready", "已存入相册草稿", "happy");
+  }
 });
 
 // ===== 7. 免按键通话式连续语音监听（你一开口立刻打断当前 TTS 并结合画面回答！）=====
@@ -424,30 +586,39 @@ function startHandsFreeListening() {
   recog.continuous = true;
   recog.interimResults = true;
 
+  // AI 没在说话时，用户一开口就算插话；AI 在说话时要等识别出文字，才能和回声区分
   recog.onspeechstart = () => {
-    // 检测到用户开口说话，毫秒级闭嘴打断 AI 当前语音！
-    stopSpeech();
+    if (!state.speaking) onUserSpeech();
+  };
+
+  recog.onstart = () => {
+    state.recogFails = 0;
+    try { localStorage.setItem("apc_mic_ok", "1"); } catch (_) {}
   };
 
   recog.onresult = (event) => {
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const res = event.results[i];
+      if (!res.isFinal) continue;
       const transcript = res[0].transcript.trim();
       if (!transcript) continue;
-      stopSpeech(); // 一有识别字词立刻停掉当前 TTS
-      if (res.isFinal && transcript.length >= 2) {
-        els.textAskInput.value = transcript;
-        triggerAnalyze("qa", transcript);
-      }
+      // 刚播完 1.2 秒内也可能还有尾音回声，只有“几乎整句一致”才过滤
+      const recentlySpoke = state.speaking || Date.now() - state.speechEndTs < 1200;
+      if (recentlySpoke && isEchoOfSpeech(transcript)) continue;
+      onUserSpeech(); // 真人开口：停播报、取消在途主动建议、暂缓插话
+      if (transcript.length >= 2) queueUserUtterance(transcript);
     }
   };
 
   recog.onend = () => {
-    // 保持常驻通话监听，自动续接
-    if (state.handsFreeMic) {
+    // 保持常驻通话监听，自动续接；连续失败时退避，避免空转
+    if (state.handsFreeMic && state.recog === recog) {
+      const delay = Math.min(350 * (1 + state.recogFails), 3000);
       setTimeout(() => {
-        try { recog.start(); } catch (_) {}
-      }, 350);
+        if (state.handsFreeMic && state.recog === recog) {
+          try { recog.start(); } catch (_) {}
+        }
+      }, delay);
     }
   };
 
@@ -456,6 +627,16 @@ function startHandsFreeListening() {
       state.handsFreeMic = false;
       els.voiceAskBtn.classList.remove("listening");
       els.micTxt.textContent = "点击开启";
+      try { localStorage.removeItem("apc_mic_ok"); } catch (_) {}
+    } else if (e.error === "network" || e.error === "audio-capture") {
+      state.recogFails++;
+      if (state.recogFails >= 3) {
+        state.handsFreeMic = false;
+        els.voiceAskBtn.classList.remove("listening");
+        els.micTxt.textContent = "语音不可用";
+        els.qaDrawer.classList.remove("hidden");
+        updateCoach("语音不可用", "语音识别连不上，可在下方打字问我", "none", "", "guide");
+      }
     }
   };
 
@@ -465,6 +646,15 @@ function startHandsFreeListening() {
     els.voiceAskBtn.classList.add("listening");
     els.micTxt.textContent = "随时开口";
   } catch (_) {}
+}
+
+// 用户连续说几句话时合并成一次提问：停顿 1 秒后才发出，方便讲完整个设想
+let utterBuf = "";
+let utterTimer = null;
+function queueUserUtterance(text) {
+  utterBuf = (utterBuf ? utterBuf + "，" : "") + text;
+  els.textAskInput.value = utterBuf;
+  armUtterFlush();
 }
 
 els.voiceAskBtn.addEventListener("click", () => {
@@ -496,7 +686,7 @@ els.toggleTextAskBtn.addEventListener("click", () => {
 els.textAskBtn.addEventListener("click", () => {
   const q = els.textAskInput.value.trim();
   if (!q) return;
-  stopSpeech();
+  onUserSpeech();
   triggerAnalyze("qa", q);
   els.textAskInput.value = "";
 });
@@ -519,7 +709,7 @@ function renderReferences() {
     els.refTitle.textContent = state.fullCloneActive ? "参考模式 · 单图一键复刻" : "参考模式 · 单图按标签对齐";
     els.fullCloneBtn.classList.remove("hidden");
     els.fullCloneBtn.classList.toggle("active", state.fullCloneActive);
-    els.fullCloneBtn.textContent = state.fullCloneActive ? "✨ 一键复刻中" : "开启一键复刻";
+    els.fullCloneBtn.textContent = state.fullCloneActive ? " 一键复刻中" : "开启一键复刻";
   } else {
     els.refTitle.textContent = `参考模式 · ${n} 张多图要素拆解`;
     els.fullCloneBtn.classList.add("hidden");
@@ -603,7 +793,7 @@ els.switchCamBtn.addEventListener("click", () => {
 els.ttsToggleBtn.addEventListener("click", () => {
   state.ttsEnabled = !state.ttsEnabled;
   els.ttsToggleBtn.classList.toggle("active", state.ttsEnabled);
-  els.ttsToggleBtn.textContent = state.ttsEnabled ? "🔊" : "🔇";
+  els.ttsToggleBtn.textContent = state.ttsEnabled ? "音" : "静";
   if (!state.ttsEnabled) stopSpeech();
 });
 
@@ -636,5 +826,13 @@ els.analyzeNowBtn.addEventListener("click", () => {
   renderReferences();
   refreshAlbumThumb();
   startCamera();
-  startHandsFreeListening();
+  els.voiceAskBtn.classList.remove("listening");
+  els.micTxt.textContent = "点击开启";
+  // 之前授权过麦克风就直接进入通话状态；首次授权必须由用户点一下（浏览器限制）
+  let micOk = false;
+  try { micOk = localStorage.getItem("apc_mic_ok") === "1"; } catch (_) {}
+  if (micOk && SpeechRecognition) {
+    state.handsFreeMic = true;
+    startHandsFreeListening();
+  }
 })();

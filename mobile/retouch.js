@@ -1,10 +1,10 @@
 const API_BASE = window.location.origin.startsWith("http") ? "" : "http://localhost:5173";
 
 const PARAM_META = {
-  exposure: { agent: "AI-曝光", name: "曝光", min: -1.0, max: 1.0, step: 0.05, color: "#e8c98a", spawn: [0.22, 0.22] },
-  warmth: { agent: "AI-色温", name: "色温", min: -40, max: 40, step: 1, color: "#8aa4ff", spawn: [0.76, 0.24] },
-  contrast: { agent: "AI-对比", name: "对比度", min: -30, max: 30, step: 1, color: "#ff9ab5", spawn: [0.26, 0.62] },
-  saturation: { agent: "AI-色彩", name: "饱和度", min: -30, max: 30, step: 1, color: "#7be0a4", spawn: [0.74, 0.64] },
+  exposure: { agent: "AI-曝光", name: "曝光", min: -1.0, max: 1.0, step: 0.05, color: "#c6a97c", spawn: [0.22, 0.22] },
+  warmth: { agent: "AI-色温", name: "色温", min: -40, max: 40, step: 1, color: "#93a48f", spawn: [0.76, 0.24] },
+  contrast: { agent: "AI-对比", name: "对比度", min: -30, max: 30, step: 1, color: "#b08a7a", spawn: [0.26, 0.62] },
+  saturation: { agent: "AI-色彩", name: "饱和度", min: -30, max: 30, step: 1, color: "#8fae94", spawn: [0.74, 0.64] },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -17,6 +17,10 @@ const state = {
   showOriginal: false,
   animId: 0,
   items: [], // { key, target, current, enabled, reason }
+  lastPlanKey: "",
+  lastSpeakKey: "",
+  retouchBusy: false,
+  retouchQueued: false,
 };
 
 let toastTimer = null;
@@ -149,6 +153,39 @@ function renderPlanList() {
     .join("");
 
   state.items.forEach((_, idx) => updateTrackVisual(idx));
+}
+
+function getPlanKey(items = state.items) {
+  return items
+    .map((it) => `${it.key}:${it.target}:${it.enabled ? 1 : 0}`)
+    .sort()
+    .join("|") + `::${state.styleHint}`;
+}
+
+function debounceRetouchRun(opts = {}) {
+  const { forceReanalyze = false, replayOnly = false } = opts;
+  if (state.retouchBusy) {
+    state.retouchQueued = true;
+    return;
+  }
+  state.retouchBusy = true;
+  Promise.resolve()
+    .then(async () => {
+      if (replayOnly && state.items.length > 0) {
+        state.animId++;
+        $("cursorLayer").innerHTML = "";
+        requestAnimationFrame(() => playCursorSwarmOnSliders());
+        return;
+      }
+      await runAiRetouch(forceReanalyze);
+    })
+    .finally(() => {
+      state.retouchBusy = false;
+      if (state.retouchQueued) {
+        state.retouchQueued = false;
+        debounceRetouchRun({ forceReanalyze: false, replayOnly: false });
+      }
+    });
 }
 
 $("planList").addEventListener("click", (e) => {
@@ -338,6 +375,9 @@ function playCursorSwarmOnSliders() {
 
 // ===== 5. 调用豆包 2.1-Pro 生成可追溯参数清单 + 豆包真人语音播报 =====
 async function speakSummary(text) {
+  const speakKey = `${state.styleHint}::${text}`;
+  if (state.lastSpeakKey === speakKey) return;
+  state.lastSpeakKey = speakKey;
   try {
     const r = await fetch(`${API_BASE}/api/tts`, {
       method: "POST",
@@ -353,11 +393,14 @@ async function speakSummary(text) {
   } catch (_) {}
 }
 
-async function runAiRetouch() {
-  $("runAiBtn").disabled = true;
+async function runAiRetouch(forceReanalyze = false) {
+  const btn = $("runAiBtn");
+  btn.disabled = true;
   $("swarmHud").classList.add("running");
   $("swarmText").textContent = "豆包 2.1-Pro 分析光影中...";
   $("planTitle").textContent = `正在定制「${state.styleHint}」集群调色方案...`;
+
+  const prevPlanKey = state.lastPlanKey;
 
   const tmp = document.createElement("canvas");
   const scale = Math.min(1, 640 / (state.img.naturalWidth || 640));
@@ -388,7 +431,7 @@ async function runAiRetouch() {
     modelName = "预设集群";
   }
 
-  state.items = (plan || [])
+  const nextItems = (plan || [])
     .filter((p) => PARAM_META[p.key])
     .map((p) => ({
       key: p.key,
@@ -398,13 +441,20 @@ async function runAiRetouch() {
       reason: p.reason || "优化画面质感",
     }));
 
+  const nextKey = getPlanKey(nextItems);
+  const planChanged = forceReanalyze || nextKey !== prevPlanKey;
+  state.items = nextItems;
+  state.lastPlanKey = nextKey;
+
   $("planTitle").textContent = `${modelName} · 「${state.styleHint}」可追溯清单`;
   renderPlanList();
   renderCanvas();
-  // 等 DOM 布局就绪后立即派发 4 路 AI 鼠标飞向滑块并拉动滑条
+  // 只有方案真的变化才重新播报/重演；否则只重演动效，不重复修图和语音
   requestAnimationFrame(() => playCursorSwarmOnSliders());
-  speakSummary(`AI鼠标集群正在为你拉动四项${state.styleHint}参数。`);
-  $("runAiBtn").disabled = false;
+  if (planChanged) {
+    await speakSummary(`AI鼠标集群正在为你拉动四项${state.styleHint}参数。`);
+  }
+  btn.disabled = false;
 }
 
 // ===== 6. 交互绑定：风格切换 / 按住对比原图 / 全部归零 / 保存成片 =====
@@ -414,15 +464,15 @@ $("styleChips").addEventListener("click", (e) => {
   document.querySelectorAll(".s-chip").forEach((c) => c.classList.remove("active"));
   btn.classList.add("active");
   state.styleHint = btn.dataset.style;
-  runAiRetouch();
+  debounceRetouchRun({ forceReanalyze: true, replayOnly: false });
 });
 
 $("runAiBtn").addEventListener("click", () => {
   // 如果已有方案，直接重演鼠标集群拉滑条动画（0 等待，极度丝滑！）；长按或换风格才重新请求模型
   if (state.items.length > 0) {
-    playCursorSwarmOnSliders();
+    debounceRetouchRun({ replayOnly: true });
   } else {
-    runAiRetouch();
+    debounceRetouchRun({ forceReanalyze: true, replayOnly: false });
   }
 });
 
@@ -469,7 +519,7 @@ $("saveBtn").addEventListener("click", () => {
   });
   try { localStorage.setItem("apc_drafts", JSON.stringify(drafts.slice(0, 12))); } catch (_) {}
 
-  toast("成片已存入草稿箱 ✨");
+  toast("成片已存入草稿箱 ");
   setTimeout(() => { location.href = "index.html"; }, 850);
 });
 
@@ -480,6 +530,6 @@ state.img.onload = () => {
   canvas.width = Math.round(state.img.naturalWidth * scale);
   canvas.height = Math.round(state.img.naturalHeight * scale);
   renderCanvas();
-  runAiRetouch();
+  debounceRetouchRun({ forceReanalyze: true, replayOnly: false });
 };
 state.img.src = resolveInitialPhoto();

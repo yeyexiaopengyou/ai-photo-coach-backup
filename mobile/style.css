@@ -315,3 +315,135 @@ button, a, input { font-family: inherit; color: inherit; }
 .mic-ico { font-size: 18px; line-height: 1; }
 .mic-txt { font-size: 10px; color: var(--gold); font-weight: 600; }
 .mic-orb:not(.listening) .mic-txt { color: var(--mute); }
+
+/* ===== Apple-style override: iOS camera chrome ===== */
+:root{--bg:#000;--panel:#1c1c1e;--ink:#fff;--mute:#aeaeb2;--gold:#fff;--ok:#30d158;--line:rgba(255,255,255,.14);--spring:cubic-bezier(.22,1,.36,1)}
+body{background:#000}
+.app{background:#000}
+.top-bar{background:#000;border-bottom:none}
+.nav-pill,.icon-btn{background:rgba(255,255,255,.12);border:none;color:#fff}
+.copilot-pill{background:rgba(255,255,255,.12);border:none;color:#fff}
+.copilot-pill.active{background:rgba(255,255,255,.12);border:none}
+.copilot-pill.active .live-dot{background:#30d158;box-shadow:none}
+.mock-chip{background:rgba(255,255,255,.12)}
+.icon-btn.active{background:rgba(255,255,255,.22);border:none}
+.grid-overlay div{border-color:rgba(255,255,255,.14)}
+.vf-br{border-color:rgba(255,255,255,.65)}
+.fallback-badge{background:rgba(0,0,0,.55);color:#fff;border:none}
+.pet-orb{background:rgba(28,28,30,.85);border:1px solid rgba(255,255,255,.2);box-shadow:none}
+.pet-emoji{font-size:0}
+.pet-emoji::after{content:"AI";font-size:13px;font-weight:700;color:#fff}
+.pet-orb:active,.pet-orb.bounce{animation:none}
+.pet-mood-dot{background:#fff;border-color:#1c1c1e}
+.pet-coach[data-mood="happy"] .pet-mood-dot{background:#30d158;box-shadow:none}
+.speech-card{background:rgba(28,28,30,.82);border:1px solid rgba(255,255,255,.14);box-shadow:none}
+.coach-tag{color:#aeaeb2}
+.pet-coach[data-mood="happy"] .coach-tag{color:#30d158}
+.coach-text{color:#fff;font-weight:600}
+.voice-eq i{background:#fff}
+.cue-box{background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.55);color:#fff;box-shadow:none;animation:none}
+.spatial-overlay[data-cue="shutter_ready"] .cue-box{border-color:#30d158;color:#30d158;box-shadow:none}
+.hud-pill{background:rgba(28,28,30,.75);border:none;color:#d1d1d6}
+.ask-toggle{color:#fff}
+.qa-drawer{background:#1c1c1e;border-top:1px solid rgba(255,255,255,.12)}
+.qa-input{background:rgba(255,255,255,.12);border:none;color:#fff}
+.qa-send{background:#fff;color:#000}
+.ref-panel{background:#1c1c1e;border-top:1px solid rgba(255,255,255,.12)}
+.upload-btn{background:rgba(255,255,255,.12);border:none;color:#fff}
+.clone-btn{border-color:rgba(255,255,255,.5);background:transparent;color:#fff}
+.clone-btn.active{background:#fff;color:#000}
+.ref-card{background:rgba(255,255,255,.08);border:none}
+.tag-pill.active{background:#fff;border-color:#fff;color:#000}
+.shutter-bar{background:#000;border-top:none}
+.album-thumb{background:rgba(255,255,255,.12);border:none}
+.shot-count{background:#fff;color:#000}
+.shutter-btn{border:3px solid #fff;box-shadow:none;background:transparent}
+.shutter-inner{background:#fff}
+.mic-orb{background:rgba(255,255,255,.12);border:none}
+.mic-orb.listening{background:rgba(48,209,88,.18);border:none;box-shadow:none}
+.mic-ico{display:none}
+.mic-txt{color:#fff}
+.mic-orb:not(.listening) .mic-txt{color:#aeaeb2}
+.nudge-btn{color:#aeaeb2}
+
+/* ===== Stage 3: cinematic camera chrome ===== */
+.viewfinder-wrap::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(90% 65% at 50% 42%,transparent 55%,rgba(0,0,0,.38) 100%);z-index:3}
+.vf-br{border-color:rgba(255,255,255,.8);filter:drop-shadow(0 0 6px rgba(255,255,255,.35));transition:transform .4s}
+.speech-card{background:rgba(22,21,19,.72);backdrop-filter:blur(18px) saturate(1.3);border:1px solid rgba(255,255,255,.16);box-shadow:0 18px 40px -14px rgba(0,0,0,.6);animation:cardIn .5s cubic-bezier(.22,1,.36,1)}
+@keyframes cardIn{from{opacity:.4;transform:translateY(-6px) scale(.985)}to{opacity:1;transform:none}}
+.pet-orb{background:rgba(22,21,19,.78);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.22);box-shadow:0 12px 28px -10px rgba(0,0,0,.65);transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.pet-orb:active{transform:scale(.9)}
+.coach-tag{color:#cdb287;letter-spacing:.08em}
+.pet-coach[data-mood="happy"] .coach-tag{color:#9fd8ae}
+.voice-eq i{background:linear-gradient(180deg,#e8d5ae,#b08d57)}
+.cue-box{background:rgba(10,10,10,.55);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.6);box-shadow:0 18px 44px -12px rgba(0,0,0,.65);animation:cuePulse 1.6s ease-in-out infinite}
+@keyframes cuePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+.spatial-overlay[data-cue="shutter_ready"] .cue-box{border-color:#9fd8ae;color:#9fd8ae;box-shadow:0 0 34px rgba(95,200,140,.4)}
+.shutter-btn{border:3px solid #fff;box-shadow:0 0 0 6px rgba(255,255,255,.10),0 18px 36px -14px rgba(0,0,0,.8);transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.shutter-btn::after{content:"";position:absolute;inset:-13px;border-radius:50%;border:1.5px solid rgba(255,255,255,.45);animation:shutterHalo 2.8s ease-out infinite}
+@keyframes shutterHalo{0%{transform:scale(.82);opacity:.9}70%,100%{transform:scale(1.18);opacity:0}}
+.shutter-btn:active{transform:scale(.92)}
+.shutter-inner{background:linear-gradient(145deg,#fff,#e9e2d4)}
+.mic-orb.listening{background:rgba(95,200,140,.22);box-shadow:0 0 0 6px rgba(95,200,140,.12);animation:micPulse 2s ease-in-out infinite}
+@keyframes micPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.copilot-pill.active .live-dot{background:#9fd8ae;box-shadow:0 0 10px rgba(95,200,140,.9);animation:dotPulseCam 2.2s ease-in-out infinite}
+@keyframes dotPulseCam{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.3);opacity:.6}}
+.tag-pill.active{background:linear-gradient(135deg,#e8d5ae,#c9a86a);border-color:transparent;color:#241d12}
+.clone-btn.active{background:linear-gradient(135deg,#e8d5ae,#c9a86a);color:#241d12;border-color:transparent}
+@media (prefers-reduced-motion:reduce){.cue-box,.shutter-btn::after,.mic-orb.listening,.speech-card{animation:none!important}}
+
+
+
+/* ===== Stage 3.1 fixes from screenshot round 1 ===== */
+.shutter-btn{position:relative}
+.top-bar{min-width:0}
+.copilot-pill{min-width:0;max-width:46vw}
+#copilotLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pet-coach{left:12px;right:12px}
+.speech-card{min-width:0}
+.coach-text{overflow-wrap:anywhere}
+.top-actions{flex:0 0 auto}
+
+
+/* ===== Stage 3.2 narrow-screen top bar fix ===== */
+@media (max-width:560px){
+  .mock-chip{display:none}
+  .icon-btn{width:28px;height:28px;font-size:12px}
+  .copilot-pill{max-width:40vw;padding:6px 10px}
+
+/* ===== Stage 3.3 top-bar squeeze ===== */
+@media (max-width:560px){
+  .top-bar{padding:10px 8px;gap:6px}
+  .top-actions{gap:4px}
+  .copilot-pill{max-width:34vw;font-size:11px;padding:6px 8px}
+  .icon-btn{width:auto;min-width:26px;padding:0 6px;font-size:11px}
+  .nav-pill{width:30px;height:30px;flex:0 0 auto}
+}
+
+  .pet-coach{left:10px;right:10px}
+  .speech-card{padding:8px 11px}
+}
+
+/* ===== Stage 3.4 top bar containment (non-nested, EOF) ===== */
+@media (max-width:560px){
+  .top-bar{overflow:hidden}
+  .copilot-pill{flex:0 1 auto;min-width:0;max-width:32vw}
+  #copilotLabel{flex:0 1 auto;min-width:0}
+  .top-actions{flex:0 0 auto}
+  #switchCamBtn{flex:0 0 auto}
+}
+
+
+
+/* ===== Stage 3.5 top bar grid containment ===== */
+@media (max-width:560px){
+  .top-bar{display:grid;grid-template-columns:30px minmax(0,1fr) auto;width:100%}
+  .copilot-pill{justify-self:center;max-width:100%}
+  .top-actions{justify-self:end}
+  #switchCamBtn{justify-self:end}
+}
+
+
+/* ===== Stage 3.6 icon buttons fit text labels ===== */
+.icon-btn{width:auto!important;min-width:34px;padding:0 9px}
+
