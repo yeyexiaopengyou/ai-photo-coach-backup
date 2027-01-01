@@ -3,91 +3,101 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0a0b0f" />
+  <meta name="theme-color" content="#f8f7f3" />
   <title>AI 拍照搭子 · 首页</title>
   <link rel="stylesheet" href="home.css" />
 </head>
 <body>
   <div class="app" id="app">
-    <!-- 氛围背景：缓慢漂移的光斑 + 胶片颗粒 -->
-    <div class="bg" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i></div>
-    <div class="grain" aria-hidden="true"></div>
 
     <div class="scroll" id="scroll">
       <!-- 顶栏：品牌 + 桌宠 -->
       <header class="top reveal" style="--d:0">
         <div class="mark"><span class="mark-dot"></span>PHOTO&nbsp;COACH</div>
-        <button class="pet" id="pet" aria-label="切换搭子形象">
-          <span class="pet-face" id="petFace">AI</span>
-          <span class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i></span>
-        </button>
+        <nav class="jump"><a href="#packs">镜头包</a><a href="#looks">灵感库</a></nav>
       </header>
 
-      <!-- 问候 -->
-      <section class="greet reveal" style="--d:1">
-        <p class="eyebrow" id="eyebrow">GOOD AFTERNOON</p>
-        <h1>今天，<br />想拍点<em>什么</em>？</h1>
-        <p class="pet-line"><span id="petLine"></span><b class="caret"></b></p>
-      </section>
-
-      <!-- 主入口：会「演示」产品的取景框 -->
+      <!-- 主入口 -->
+      <div class="cover-reel">
       <a class="finder reveal" id="finder" href="camera.html" style="--d:2" data-state="0" aria-label="AI 实时跟拍">
-        <div class="scene">
-          <i class="blob"></i>
-          <div class="stage" id="stage">
-            <div class="subject"></div>
-            <div class="ring"></div>
-          </div>
-        </div>
-        <div class="thirds"></div>
-        <i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br brr"></i>
-        <div class="flash" id="flash"></div>
-
-        <div class="tip">
-          <span class="mini-wave"><i></i><i></i><i></i></span>
-          <span class="tip-text" id="tipText">主体左移半步</span>
-        </div>
-        <div class="live"><span></span>LIVE</div>
+        <img class="cover-photo current" src="assets/refs/ref-window.jpg" alt="" fetchpriority="high" />
+        <img class="cover-photo" src="assets/refs/ref-sunset.jpg" alt="" />
+        <img class="cover-photo" src="assets/refs/ref-night.jpg" alt="" />
+        <span class="focus-demo" aria-hidden="true">
+          <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 22V2H22 M78 2H98V22 M98 78V98H78 M22 98H2V78"/></svg>
+        </span>
+        <span class="cover-signal" aria-hidden="true"><i></i><i></i><i></i><i></i> AI COACH</span>
 
         <div class="finder-foot">
           <div>
-            <h2>AI 实时跟拍</h2>
-            <p>开口就问，它看着画面回答你</p>
+            <h1>开始拍摄</h1>
+            <p>AI 实时指导构图、光线与姿势</p>
           </div>
           <span class="go" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           </span>
         </div>
       </a>
+      <div class="reel-controls" role="group" aria-label="首页摄影封面">
+        <button type="button" aria-label="窗边人像" aria-pressed="true"></button>
+        <button type="button" aria-label="日落" aria-pressed="false"></button>
+        <button type="button" aria-label="夜景" aria-pressed="false"></button>
+        <button type="button" id="reelPause" aria-label="暂停轮播">Ⅱ</button>
+      </div>
+      </div>
 
       <!-- 次入口：修图 + 草稿 -->
       <section class="duo reveal" style="--d:3">
         <button class="tile retouch" id="retouchCard">
-          <div class="mini-sliders" aria-hidden="true">
-            <div class="ms"><em>曝光</em><span><b style="--c:#c6a97c;--t:4.2s"></b></span></div>
-            <div class="ms"><em>色温</em><span><b style="--c:#93a48f;--t:5.1s"></b></span></div>
-            <div class="ms"><em>对比</em><span><b style="--c:#b08a7a;--t:3.6s"></b></span></div>
-          </div>
-          <div class="tile-txt"><h3>导入修图</h3><p>多光标同步调色</p></div>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 7h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
+          <div class="tile-txt"><h3>导入修图</h3></div>
         </button>
         <input type="file" id="retouchInput" accept="image/*" hidden />
 
-        <div class="tile drafts" id="draftTile">
+        <button type="button" class="tile drafts" id="draftTile">
           <div class="draft-top">
             <div class="count" id="draftCount">0</div>
             <div class="stack" id="draftStack"></div>
           </div>
-          <div class="tile-txt"><h3>草稿箱</h3><p id="draftHint">拍一张就会出现在这</p></div>
+          <div class="tile-txt"><h3>草稿箱</h3><p id="draftHint" hidden></p></div>
+        </button>
+      </section>
+
+      <section id="packs">
+        <div class="guide-head"><h2>镜头包</h2><span id="packCount" aria-live="polite"></span>
+          <input id="packSearch" type="search" aria-label="搜索镜头包、动作或场景" placeholder="搜场景、动作、构图" />
         </div>
+        <div class="chips" id="packFilters" role="group" aria-label="按场景筛选镜头包"></div>
+        <div class="guide-grid" id="guideGrid"></div>
+        <p id="packEmpty" hidden role="status"></p>
+        <dialog id="packSheet" aria-labelledby="packName">
+          <header>
+            <img id="packPhoto" alt="" />
+            <button type="button" id="closePack" aria-label="关闭镜头包详情" autofocus>×</button>
+            <div><small id="packSubtitle"></small><h2 id="packName"></h2></div>
+            <span id="shotMeter" aria-hidden="true"></span>
+          </header>
+          <section class="pack-content">
+            <div class="pack-picker">
+              <button id="prevPose" type="button" aria-label="上一个动作">←</button>
+              <div aria-live="polite"><small id="poseProgress"></small><h3 id="poseName"></h3></div>
+              <button id="nextPose" type="button" aria-label="下一个动作">→</button>
+            </div>
+            <p id="poseTip"></p>
+            <div id="poseList" role="group" aria-label="选择起始镜头"></div>
+            <dl class="guide-meta" id="packNotes"></dl>
+            <details><summary>拍摄步骤</summary><ol class="guide-steps" id="packSteps"></ol></details>
+          </section>
+          <footer><a id="startPack">跟着 AI 拍</a></footer>
+        </dialog>
       </section>
 
       <!-- 参考灵感库 -->
-      <section class="block reveal" style="--d:4">
+      <section class="block reveal" id="looks" style="--d:4">
         <div class="block-head">
           <div>
-            <p class="block-eyebrow">EDITORIAL LOOKBOOK</p>
-            <h2>杂志灵感库</h2>
-            <p class="hint">人像 · 建筑 · 美食｜点选 1 张一键复刻，2~3 张拆解构图与光影</p>
+            <h2>灵感库</h2>
+            <p class="hint">选一张复刻，选多张组合</p>
           </div>
           <div class="lookbook-actions">
             <button type="button" class="taste-pill-btn" id="openTasteBtn" title="查看 AI 汇总的个人审美画像与审美库">审美画像</button>
@@ -108,15 +118,6 @@
         <div class="chips scene-chips" id="sceneChips"></div>
         <!-- 第二维：几何构图法则（怎么拍，可交叉叠加筛选） -->
         <div class="chips comp-chips" id="compChips"></div>
-        <!-- 原创拍照攻略（原创文字步骤 + 灵感库样张封面，不引用第三方笔记图片） -->
-        <div class="block-head guide-head">
-          <div>
-            <p class="block-eyebrow">PHOTO GUIDES</p>
-            <h2>拍照攻略</h2>
-            <p class="hint">原创步骤卡，配灵感库样张作示范。点「带这张去拍」可把样张带进相机复刻；想复刻某位博主的拍法，可自行截图后用「AI 识图入库」导入参考图。</p>
-          </div>
-        </div>
-        <div class="guide-grid" id="guideGrid"></div>
 
         <div class="waterfall" id="waterfall"></div>
         <div class="load-more-wrap">
@@ -166,7 +167,7 @@
           </div>
           <div class="sheet-head-actions">
             <button class="clear-all-btn" id="clearAllBtn">清空</button>
-            <a href="retouch.html" class="try-retouch-btn">样张试修 样张试修</a>
+            <a href="retouch.html" class="try-retouch-btn">试修</a>
             <button class="sheet-close" id="draftClose" aria-label="关闭">✕</button>
           </div>
         </div>
@@ -203,6 +204,9 @@
     <div class="iris" id="iris"></div>
   </div>
 
+  <script src="packs.js"></script>
+  <script src="feed.js"></script>
+  <script src="drafts.js"></script>
   <script src="home.js"></script>
 </body>
 </html>

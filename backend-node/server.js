@@ -1,4 +1,5 @@
 const http = require("http");
+const coach = require("./coach");
 const fs = require("fs");
 const path = require("path");
 
@@ -160,9 +161,6 @@ function extractResponseText(data) {
 // 根据口语指导文本自动推导屏幕空间叠加提示 & 桌宠表情（零额外 token 开销，稳定不出错）
 function inferVisualCues(instruction, mode) {
   const t = String(instruction || "");
-  if (/快门|很好|很棒|不错|可以拍|完美/.test(t)) {
-    return { overlay: "shutter_ready", overlay_label: "构图锁定 · 按快门", pet_mood: "happy" };
-  }
   if (/左/.test(t)) {
     return { overlay: "arrow_left", overlay_label: "向左微调", pet_mood: "guide" };
   }
@@ -201,10 +199,11 @@ async function callDoubaoResponses(reqBody) {
     ARK_API_KEY === "your_ark_api_key_here";
 
   if (useMock) {
-    const text = mockReply(reqBody, templates);
+    const shot = coach.shotFor(reqBody);
+    const text = shot && reqBody.mode !== "qa" ? shot.shot[1] : mockReply(reqBody, templates);
     return {
       instruction: text,
-      ...inferVisualCues(text, reqBody.mode),
+      ...coach.decision(text, true),
       used_mock: true,
       model: "mock-coach",
     };
@@ -243,18 +242,19 @@ async function callDoubaoResponses(reqBody) {
 
   userContent.push({
     type: "input_text",
-    text: buildUserText(reqBody, templates),
+    text: buildUserText(reqBody, templates) + coach.context(reqBody) + (reqBody.mode === 'qa' ? '' :
+      `\n上次指导：${JSON.stringify([reqBody.previous_stage, reqBody.prev_instruction])}`),
   });
 
   const payload = {
     model: chosenModel,
     reasoning: { effort: "minimal" },
-    max_output_tokens: reqBody.mode === "qa" ? 260 : reqBody.deep_mode ? 220 : 80,
+    max_output_tokens: reqBody.mode === "qa" ? 260 : 220,
     store: false,
     input: [
       {
         role: "system",
-        content: [{ type: "input_text", text: systemPrompt }],
+        content: [{ type: "input_text", text: systemPrompt + (reqBody.mode === 'qa' ? '' : coach.schema) }],
       },
       {
         role: "user",
@@ -287,9 +287,12 @@ async function callDoubaoResponses(reqBody) {
       throw new Error(`Ark API returned empty text: ${rawText.slice(0, 300)}`);
     }
 
+    const advice = coach.decision(instruction, reqBody.mode === 'qa');
+    const cues = advice.target === 'photographer' && !advice.ready_to_shoot && ['composition', 'light'].includes(advice.stage)
+      ? inferVisualCues(advice.instruction, reqBody.mode) : {};
     return {
-      instruction,
-      ...inferVisualCues(instruction, reqBody.mode),
+      ...advice,
+      ...cues,
       used_mock: false,
       model: chosenModel,
     };
@@ -464,7 +467,7 @@ async function callDoubaoClassifyRef(reqBody) {
     '6. "presetTags"：从 ["构图", "光影", "姿势", "景别"] 中选 2 个该图最值得复刻的要素数组。';
 
   const payload = {
-    model: VISION_MODEL,
+    model: ARK_FAST_MODEL,
     reasoning: { effort: "minimal" },
     max_output_tokens: 180,
     store: false,
@@ -514,7 +517,7 @@ async function callDoubaoClassifyRef(reqBody) {
       en: String(parsed.en || "AI EDITORIAL").toUpperCase().slice(0, 26),
       presetTags: tags.length > 0 ? tags : ["构图", "光影"],
       used_mock: false,
-      model: VISION_MODEL,
+      model: ARK_FAST_MODEL,
     };
   } finally {
     clearTimeout(timer);
@@ -841,5 +844,9 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`[AI Photo Coach] Node server running on http://localhost:${PORT}`);
+  if (process.platform === 'win32' && process.argv.includes('--open')) {
+    console.log('Keep this window open. Press Ctrl+C to stop.');
+    require('node:child_process').execFile('explorer.exe', [`http://localhost:${PORT}/`]);
+  }
   console.log(`[AI Photo Coach] Vision: ${VISION_MODEL} | Deep: ${DEEP_MODEL} | Fast: ${ARK_FAST_MODEL}`);
 });

@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#0a0b0f" />
   <title>AI 拍照搭子 · 实时拍摄</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="coach.css" />
 </head>
 <body>
   <div class="app">
@@ -17,7 +18,7 @@
 
       <button id="autoModeBtn" class="copilot-pill active" title="点击暂停/恢复 AI 自动主动指导">
         <span class="live-dot" id="statusDot"></span>
-        <span id="copilotLabel">AI 副驾实时看画面</span>
+        <span id="copilotLabel">AI 指导</span>
       </button>
 
       <div class="top-actions">
@@ -25,6 +26,7 @@
           <input type="checkbox" id="mockToggle" />
           <span>演示</span>
         </label>
+        <button id="gridToggle" class="icon-btn" title="切换构图线" aria-label="切换构图线">自动</button>
         <button id="ttsToggleBtn" class="icon-btn active" title="开关语音播报">音</button>
         <button id="switchCamBtn" class="icon-btn" title="切换前后摄像头">切换</button>
       </div>
@@ -39,30 +41,32 @@
         <span class="fallback-badge">模拟取景画面（授权摄像头后切换实景）</span>
       </div>
       <canvas id="captureCanvas" hidden></canvas>
-
-      <!-- 取景四角与三分构图线 -->
-      <div class="grid-overlay">
-        <div></div><div></div><div></div>
-        <div></div><div></div><div></div>
-        <div></div><div></div><div></div>
+      <div id="sunPanel" hidden>
+        <button id="sunReset" title="恢复初始曝光" aria-label="恢复初始曝光">☀</button>
+        <input id="sunRange" type="range" aria-label="曝光补偿，上拉提亮，下拉压暗" />
+        <output id="sunValue" for="sunRange"></output>
       </div>
-      <i class="vf-br tl"></i><i class="vf-br tr"></i><i class="vf-br bl"></i><i class="vf-br br"></i>
+
+      <div id="framing" aria-hidden="true">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+          <path id="compositionLine"/>
+          <path id="moveLine"/>
+          <rect id="moveTarget" rx="2"/>
+        </svg>
+        <span id="moveArrow" hidden>➜</span>
+      </div>
 
       <!-- 快门闪光层 -->
       <div class="shutter-flash" id="shutterFlash"></div>
 
-      <!-- 桌宠 + 实时口语气泡（三端同步 1 & 2） -->
+      <!-- 实时拍摄指导 -->
       <div class="pet-coach" id="coachBanner">
-        <button class="pet-orb" id="petOrb" title="点我切换桌宠搭子">
-          <span class="pet-emoji" id="petEmoji">AI</span>
-          <span class="pet-mood-dot" id="petMoodDot"></span>
-        </button>
         <div class="speech-card">
           <div class="speech-meta">
             <span class="coach-tag" id="coachModeTag">正在准备镜头</span>
             <span class="voice-eq" id="voiceEq"><i></i><i></i><i></i><i></i></span>
           </div>
-          <div class="coach-text" id="coachText">稳住手机我就主动提示，也可以随时直接开口问我~</div>
+          <div class="coach-text" id="coachText" aria-live="polite">稳住手机，我来帮你找角度</div>
         </div>
       </div>
 
@@ -77,7 +81,7 @@
       <!-- 底部状态胶囊：防抖感知 & 免按键语音监听提示 -->
       <div class="hud-bottom">
         <span class="hud-pill" id="stabilityText">感知画面中...</span>
-        <button class="hud-pill ask-toggle" id="toggleTextAskBtn" title="展开文字提问">打字问 打字问</button>
+        <button class="hud-pill ask-toggle" id="toggleTextAskBtn" title="展开文字提问">打字问</button>
       </div>
     </main>
 
@@ -89,6 +93,11 @@
 
     <!-- 参考图抽屉（单图一键复刻 / 多图标签拆解） -->
     <section class="ref-panel">
+      <div id="packBar" hidden>
+        <span id="shotTitle"></span>
+        <button id="nextShot">换动作</button>
+        <button id="exitPack">退出</button>
+      </div>
       <div class="ref-header">
         <span class="ref-title" id="refTitle">自由拍摄模式 · 无参考图</span>
         <div class="ref-header-actions">
@@ -114,7 +123,14 @@
         <button id="shutterBtn" class="shutter-btn" aria-label="拍照快门">
           <span class="shutter-inner"></span>
         </button>
-        <button id="analyzeNowBtn" class="nudge-btn" title="立刻让搭子看一眼">再看一眼</button>
+        <div class="analysis-actions">
+          <button id="analyzeNowBtn" class="nudge-btn" title="立刻让搭子看一眼">再看一眼</button>
+          <select id="liveModel" aria-label="实时指导模型">
+            <option value="mini">Mini</option>
+            <option value="lite">Lite</option>
+          </select>
+          <button id="deepBtn" class="nudge-btn" title="仅这一次使用深度模型，可能增加等待时间和费用">✦ 深度分析</button>
+        </div>
       </div>
 
       <button id="voiceAskBtn" class="mic-orb listening" title="通话式随时开口提问（点击可静音麦克风）">
@@ -124,6 +140,10 @@
     </footer>
   </div>
 
+  <script src="packs.js"></script>
+  <script src="exposure.js"></script>
+  <script src="framing.js"></script>
+  <script src="drafts.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

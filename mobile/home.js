@@ -1,7 +1,7 @@
 // ===== 存储约定（首页 <-> 相机页 共用）=====
 // sessionStorage "apc_refs"        : [{ dataUrl, tags }]  首页选中的参考图，相机页读取后清除
 // sessionStorage "apc_retouch_src" : 导入修图暂存的图片
-// localStorage   "apc_drafts"      : [{ id, thumb, title, ts }]  草稿箱
+// 草稿索引和照片由 draftsDB 管理，按需读取大图。
 
 const MAX_REFS = 3;
 const $ = (id) => document.getElementById(id);
@@ -34,129 +34,41 @@ function toJpegDataUrl(src, maxW = 640) {
   });
 }
 
-/* ---------- 问候语 / 桌宠打字机 ---------- */
-(function greeting() {
-  const h = new Date().getHours();
-  const map = h < 5 ? "NIGHT OWL" : h < 11 ? "GOOD MORNING" : h < 14 ? "GOOD NOON" : h < 18 ? "GOOD AFTERNOON" : "GOOD EVENING";
-  $("eyebrow").textContent = map;
-})();
-
-const PETS = ["AI", "AI", "AI", "AI"];
-const LINES = [
-  "我给你当摄影副驾，开口就能问。",
-  "选张喜欢的参考图，我帮你一键复刻。",
-  "站在窗边，光线会温柔很多。",
-  "放心拍，我会提醒你往哪走半步。",
-  "拍完交给我，调色的每一步都看得见。",
-];
-let petIdx = 0;
-let lineIdx = 0;
-let typing = null;
-
-function typeLine(text) {
-  const el = $("petLine");
-  const pet = $("pet");
-  clearInterval(typing);
-  el.textContent = "";
-  if (reduceMotion) { el.textContent = text; return; }
-  pet.classList.add("talk");
-  let i = 0;
-  typing = setInterval(() => {
-    el.textContent = text.slice(0, ++i);
-    if (i >= text.length) {
-      clearInterval(typing);
-      setTimeout(() => pet.classList.remove("talk"), 350);
-    }
-  }, 55);
-}
-
-setTimeout(() => typeLine(LINES[0]), 900);
-setInterval(() => {
-  lineIdx = (lineIdx + 1) % LINES.length;
-  typeLine(LINES[lineIdx]);
-}, 7000);
-
-$("pet").addEventListener("click", () => {
-  buzz(10);
-  petIdx = (petIdx + 1) % PETS.length;
-  $("petFace").textContent = PETS[petIdx];
-  const pet = $("pet");
-  pet.classList.remove("pop");
-  void pet.offsetWidth;
-  pet.classList.add("pop");
-  lineIdx = (lineIdx + 1) % LINES.length;
-  typeLine(LINES[lineIdx]);
-});
-
-/* ---------- 取景框：自动演示「看画面 -> 说建议 -> 锁定 -> 快门」 ---------- */
-(function finderDemo() {
-  const finder = $("finder");
-  const stage = $("stage");
-  const tip = $("tipText");
-  const flash = $("flash");
-  const steps = [
-    { text: "主体左移半步", sx: "44px", sy: "0px" },
-    { text: "手机压低一点", sx: "0px", sy: "-14px" },
-    { text: "角度很棒，按快门", sx: "0px", sy: "0px" },
-  ];
-  let i = 0;
-  function apply(n) {
-    const s = steps[n];
-    tip.classList.add("out");
-    setTimeout(() => {
-      tip.textContent = s.text;
-      tip.classList.remove("out");
-    }, 260);
-    stage.style.setProperty("--sx", s.sx);
-    stage.style.setProperty("--sy", s.sy);
-    finder.dataset.state = String(n);
-    if (n === 2) {
-      setTimeout(() => {
-        flash.classList.remove("fire");
-        void flash.offsetWidth;
-        flash.classList.add("fire");
-      }, 950);
-    }
+/* 封面与相机入口分离，切图不触发跳转。 */
+(function coverReel() {
+  const reel = document.querySelector('.cover-reel');
+  const photos = reel.querySelectorAll('.cover-photo');
+  const controls = reel.querySelectorAll('button[aria-pressed]');
+  const pause = $('reelPause');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let index = 0, paused = false, visible = true, timer;
+  function schedule() {
+    clearTimeout(timer);
+    pause.hidden = motion.matches;
+    pause.textContent = paused ? '▶' : 'Ⅱ';
+    pause.setAttribute('aria-label', paused ? '继续轮播' : '暂停轮播');
+    const stopped = paused || motion.matches || !visible || document.hidden || !!document.querySelector('dialog[open], .sheet-mask.open');
+    reel.classList.toggle('paused', stopped);
+    if (!stopped) timer = setTimeout(() => show((index + 1) % photos.length), 6000);
   }
-  apply(0);
-  setInterval(() => {
-    i = (i + 1) % steps.length;
-    apply(i);
-  }, 2800);
+  function show(next) {
+    index = next;
+    reel.classList.add('switched');
+    photos.forEach((photo,i) => photo.classList.toggle('current', i === index));
+    controls.forEach((btn,i) => btn.setAttribute('aria-pressed', String(i === index)));
+    schedule();
+  }
+  controls.forEach((btn,i) => btn.onclick = () => show(i));
+  pause.onclick = () => { paused = !paused; schedule(); };
+  document.addEventListener('visibilitychange', schedule);
+  motion.addEventListener?.('change', schedule);
+  const observer = new MutationObserver(schedule);
+  document.querySelectorAll('dialog,.sheet-mask').forEach(node => observer.observe(node, {attributes:true, attributeFilter:['open','class']}));
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule(); }).observe(reel);
+  }
+  schedule();
 })();
-
-/* ---------- 跟手高光 + 轻微 3D 倾斜 ---------- */
-function bindSpotlight(el, tilt) {
-  const move = (e) => {
-    const p = e.touches ? e.touches[0] : e;
-    const r = el.getBoundingClientRect();
-    const x = (p.clientX - r.left) / r.width;
-    const y = (p.clientY - r.top) / r.height;
-    el.style.setProperty("--mx", x * 100 + "%");
-    el.style.setProperty("--my", y * 100 + "%");
-    el.style.setProperty("--glow", "1");
-    if (tilt && !reduceMotion) {
-      el.classList.add("tilting");
-      el.style.setProperty("--ry", (x - 0.5) * 7 + "deg");
-      el.style.setProperty("--rx", (0.5 - y) * 6 + "deg");
-    }
-  };
-  const leave = () => {
-    el.style.removeProperty("--glow");
-    if (tilt) {
-      el.classList.remove("tilting");
-      el.style.setProperty("--rx", "0deg");
-      el.style.setProperty("--ry", "0deg");
-    }
-  };
-  el.addEventListener("pointermove", move);
-  el.addEventListener("pointerdown", move);
-  el.addEventListener("pointerleave", leave);
-  el.addEventListener("pointerup", leave);
-  el.addEventListener("pointercancel", leave);
-}
-bindSpotlight($("finder"), true);
-document.querySelectorAll(".tile").forEach((t) => bindSpotlight(t, false));
 
 /* ---------- 光圈转场进入相机 ---------- */
 function irisTo(url, x, y, fallbackEl) {
@@ -317,7 +229,11 @@ function loadSavedCustomRefs() {
 }
 function saveCustomRefs(allRefs) {
   const customs = allRefs.filter((r) => r.isCustom && !r.analyzing).slice(0, 6);
-  try { localStorage.setItem("apc_custom_refs", JSON.stringify(customs)); } catch (_) {}
+  try { localStorage.setItem("apc_custom_refs", JSON.stringify(customs)); }
+  catch { toast('浏览器空间不足，参考图未保存'); return false; }
+  syncPersonalPacks(customs);
+  window.dispatchEvent(new Event('personalpacks'));
+  return true;
 }
 
 const state = {
@@ -591,6 +507,7 @@ $("refUploadInput").addEventListener("change", (e) => {
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const info = await resp.json();
+        if (info.used_mock) throw new Error('classification unavailable');
         entry.analyzing = false;
         entry.scene = info.scene;
         entry.comp = info.comp;
@@ -602,10 +519,12 @@ $("refUploadInput").addEventListener("change", (e) => {
         entry.analyzing = false;
         entry.en = "CUSTOM REFERENCE";
         entry.title = "我的参考图";
+        entry.comp = '构图';
+        entry.scene = '未分类';
       }
-      saveCustomRefs(state.refs);
+      const saved = saveCustomRefs(state.refs);
       renderWaterfall();
-      toast(`AI 已归类：${entry.scene} · ${entry.comp}`);
+      if (saved) toast(entry.scene === '未分类' ? '未能识别，已保存为通用跟拍' : `已添加到镜头包 · 我的：${entry.comp}`);
     };
     reader.readAsDataURL(file);
   });
@@ -631,12 +550,7 @@ $("retouchInput").addEventListener("change", (e) => {
 });
 
 /* ---------- 草稿箱（支持点开抽屉预览、删除、下载、一键去多光标修图） ---------- */
-function getDrafts() {
-  try { return JSON.parse(localStorage.getItem("apc_drafts") || "[]"); } catch (_) { return []; }
-}
-function saveDrafts(list) {
-  try { localStorage.setItem("apc_drafts", JSON.stringify(list)); } catch (_) {}
-}
+let draftIndex = [];
 function formatShortTime(ts) {
   if (!ts) return "";
   const d = new Date(ts);
@@ -655,8 +569,10 @@ function countUp(el, to) {
   requestAnimationFrame(tick);
 }
 
-function renderDrafts(animateCount = true) {
-  const drafts = getDrafts();
+async function renderDrafts(animateCount = true) {
+  try { draftIndex = await draftsDB.list(); }
+  catch { toast('暂时无法读取本机草稿'); return; }
+  const drafts = draftIndex;
   if (animateCount) countUp($("draftCount"), drafts.length);
   else $("draftCount").textContent = drafts.length;
 
@@ -670,11 +586,11 @@ function renderDrafts(animateCount = true) {
 }
 
 function renderDraftSheet() {
-  const drafts = getDrafts();
+  const drafts = draftIndex;
   const grid = $("draftGrid");
   if (drafts.length === 0) {
     grid.innerHTML =
-      `<div class="draft-empty-box">草稿箱还是空的~<br/>去拍一张照片，或点右上角「样张试修 样张试修」直接体验多光标自动调色！</div>`;
+      `<div class="draft-empty-box">还没有草稿。拍一张照片，或用样张试试调色。</div>`;
     return;
   }
   grid.innerHTML = drafts
@@ -688,9 +604,9 @@ function renderDraftSheet() {
             <span class="draft-time">${formatShortTime(d.ts)}</span>
           </div>
           <div class="draft-btns">
-            <button class="draft-btn gold" data-retouch="${d.id}">样张试修 调色</button>
-            <button class="draft-btn" data-dl="${d.id}">⬇ 保存</button>
-            <button class="draft-btn del" data-del="${d.id}">删除 删除</button>
+            <button class="draft-btn gold" data-retouch="${d.id}">调色</button>
+            <button class="draft-btn" data-dl="${d.id}">下载</button>
+            <button class="draft-btn del" data-del="${d.id}">删除</button>
           </div>
         </div>
       </div>`
@@ -698,8 +614,9 @@ function renderDraftSheet() {
     .join("");
 }
 
-function openDraftSheet() {
+async function openDraftSheet() {
   buzz(8);
+  await renderDrafts(false);
   renderDraftSheet();
   $("draftMask").classList.add("open");
 }
@@ -819,9 +736,10 @@ function showUndo(text, customHandler = null) {
   undoHandler = customHandler;
   $("undoBar").classList.add("show");
   clearTimeout(undoTimer);
-  undoTimer = setTimeout(() => $("undoBar").classList.remove("show"), 5000);
+  undoTimer = setTimeout(() => { $('undoBar').classList.remove('show'); undoSnapshot = null; }, 5000);
 }
-$("undoBtn").addEventListener("click", () => {
+$("undoBtn").addEventListener("click", async () => {
+  clearTimeout(undoTimer);
   $("undoBar").classList.remove("show");
   if (undoHandler) {
     const fn = undoHandler;
@@ -830,9 +748,10 @@ $("undoBtn").addEventListener("click", () => {
     return;
   }
   if (!undoSnapshot) return;
-  saveDrafts(undoSnapshot);
+  try { await draftsDB.save(undoSnapshot); }
+  catch { toast('恢复失败，请检查存储空间'); return; }
   undoSnapshot = null;
-  renderDrafts(false);
+  await renderDrafts(false);
   renderDraftSheet();
   toast("已恢复");
 });
@@ -914,13 +833,13 @@ $("loadMoreBtn").addEventListener("click", () => {
 function resetConfirmButtons() {
   document.querySelectorAll(".draft-btn.del.confirm").forEach((b) => {
     b.classList.remove("confirm");
-    b.textContent = "删除 删除";
+    b.textContent = "删除";
   });
 }
 
-$("clearAllBtn").addEventListener("click", () => {
+$("clearAllBtn").addEventListener("click", async () => {
   const btn = $("clearAllBtn");
-  if (getDrafts().length === 0) { toast("草稿箱已经是空的"); return; }
+  if (!draftIndex.length) { toast("草稿箱已经是空的"); return; }
   if (!btn.classList.contains("confirm")) {
     btn.classList.add("confirm");
     btn.textContent = "确认清空";
@@ -929,14 +848,14 @@ $("clearAllBtn").addEventListener("click", () => {
   }
   btn.classList.remove("confirm");
   btn.textContent = "清空";
-  undoSnapshot = getDrafts();
-  saveDrafts([]);
-  renderDrafts(false);
+  try { undoSnapshot = await draftsDB.remove(draftIndex); }
+  catch { return toast('清空失败'); }
+  await renderDrafts(false);
   renderDraftSheet();
   showUndo("已清空草稿箱");
 });
 
-$("draftGrid").addEventListener("click", (e) => {
+$("draftGrid").addEventListener("click", async (e) => {
   const delBtn = e.target.closest("[data-del]");
   if (delBtn) {
     buzz(8);
@@ -945,17 +864,18 @@ $("draftGrid").addEventListener("click", (e) => {
       delBtn.classList.add("confirm");
       delBtn.textContent = "确认删除";
       setTimeout(() => {
-        if (delBtn.isConnected) { delBtn.classList.remove("confirm"); delBtn.textContent = "删除 删除"; }
+        if (delBtn.isConnected) { delBtn.classList.remove("confirm"); delBtn.textContent = "删除"; }
       }, 2600);
       return;
     }
     const id = delBtn.dataset.del;
-    undoSnapshot = getDrafts();
-    saveDrafts(undoSnapshot.filter((d) => d.id !== id));
+    delBtn.disabled = true;
+    try { undoSnapshot = await draftsDB.remove(draftIndex.filter(d => d.id === id)); }
+    catch { delBtn.disabled = false; return toast('删除失败'); }
     const card = delBtn.closest(".draft-card");
     if (card) card.classList.add("removing");
-    setTimeout(() => {
-      renderDrafts(false);
+    setTimeout(async () => {
+      await renderDrafts(false);
       renderDraftSheet();
       showUndo("已删除 1 张");
     }, 330);
@@ -964,10 +884,12 @@ $("draftGrid").addEventListener("click", (e) => {
 
   const dlBtn = e.target.closest("[data-dl]");
   if (dlBtn) {
-    const item = getDrafts().find((d) => d.id === dlBtn.dataset.dl);
+    const item = draftIndex.find((d) => d.id === dlBtn.dataset.dl);
     if (!item) return;
     const a = document.createElement("a");
-    a.href = item.photo || item.thumb;
+    const photo = await draftsDB.get(item.id).catch(() => null);
+    if (!photo) return toast('照片读取失败');
+    a.href = photo;
     a.download = `photo-coach-${item.id}.jpg`;
     a.click();
     return;
@@ -976,13 +898,9 @@ $("draftGrid").addEventListener("click", (e) => {
   const retouchBtn = e.target.closest("[data-retouch]") || e.target.closest(".draft-open");
   if (retouchBtn) {
     const card = e.target.closest(".draft-card");
-    const item = card && getDrafts().find((d) => d.id === card.dataset.id);
+    const item = card && draftIndex.find((d) => d.id === card.dataset.id);
     if (!item) return;
-    try {
-      sessionStorage.setItem("apc_retouch_src", item.photo || item.thumb);
-      sessionStorage.setItem("apc_retouch_draft_id", item.id);
-    } catch (_) {}
-    location.href = "retouch.html";
+    location.href = `retouch.html?draft=${encodeURIComponent(item.id)}`;
   }
 });
 
@@ -990,114 +908,104 @@ $("draftGrid").addEventListener("click", (e) => {
 (function renderGuides() {
   const grid = $("guideGrid");
   if (!grid) return;
-  // match：按 题材 / 构图 / 标题或光线关键词，从灵感库内置样张里挑封面
-  const guides = [
-    {
-      kicker: "人像 · 显腿长", title: "低机位全身照",
-      steps: ["手机压到腰部以下，镜头略微仰拍", "被拍者一脚向前，脚尖贴近画面底边", "头顶留一拳空隙，再按快门", "连拍几张，挑腿线最直的一张"],
-      tag: "机位：低 · 仰拍",
-      when: "街拍、广场、台阶前", light: "顺光或柔和天光", pitfall: "仰角超过 20 度会拍到下巴和鼻孔",
-      match: { scene: "人像", hint: "低机位" },
-    },
-    {
-      kicker: "人像 · 光线", title: "窗边侧光肖像",
-      steps: ["让被拍者站在窗边侧面四十五度", "脸转向亮的一侧，眼里留高光", "避开正面顶光，背景别比脸更亮", "点按脸部测光，再略降曝光保留层次"],
-      tag: "光线：侧窗柔光",
-      when: "咖啡馆、茶室、家中窗边", light: "上午或午后的散射窗光", pitfall: "室内顶灯会混色，先关掉",
-      match: { scene: "人像", hint: "侧窗" },
-    },
-    {
-      kicker: "建筑 · 对称", title: "中轴对称拍法",
-      steps: ["先开网格确认中线对齐建筑轴线", "镜头放低，让线条向中心汇聚", "前后各留一段空地，画面更稳"],
-      tag: "构图：对称引导线",
-      when: "寺庙、美术馆、长廊", light: "阴天或日落前的均匀光", pitfall: "手机稍歪，中线就会偏，拍前先看水平线",
-      match: { scene: "建筑空间", comp: "对称/引导线" },
-    },
-    {
-      kicker: "美食 · 俯拍", title: "餐桌四十五度俯拍",
-      steps: ["手机距餐盘约一臂，俯拍四十五度", "主菜放三分线，配菜成三角形", "靠窗一侧留光，别开闪光灯"],
-      tag: "景别：近景特写",
-      when: "餐厅、咖啡店、家中餐桌", light: "靠窗自然光", pitfall: "暖色顶灯会让食物发黄，换到窗边",
-      match: { scene: "美食静物", hint: "俯拍" },
-    },
-    {
-      kicker: "夜景 · 港风", title: "霓虹夜景人像",
-      steps: ["先对焦人脸，再轻触屏幕压暗背景", "让霓虹在身后形成色块而非直射脸", "开连拍选闭眼率最低的一张", "双手抵住身体或靠墙，减少手抖"],
-      tag: "光线：冷暖霓虹",
-      when: "夜市、街头招牌下", light: "招牌灯与路灯", pitfall: "光线暗时手一抖就糊，快门前停一下",
-      match: { scene: "人像", hint: "霓虹" },
-    },
-    {
-      kicker: "自拍 · 角度", title: "前置自拍不显胖",
-      steps: ["手机举到眼上十厘米，镜头略向下", "下巴微收、脖子前伸，避免双下巴", "背景留白，人脸放画面上三分线"],
-      tag: "机位：高位俯拍",
-      when: "室内、咖啡馆、街边", light: "面朝柔光，避开头顶光", pitfall: "手机离脸太近会有广角变形，保持一臂",
-      match: { scene: "人像", comp: "框式/留白" },
-    },
-  ];
-
-  // 只用内置样张作封面（排除用户自己入库的图），按得分取最高，平分取靠前的
-  function pickCover(m) {
-    let best = null;
-    let bestScore = 0;
-    state.refs.forEach((r) => {
-      if (r.isCustom || r.analyzing || !r.src) return;
-      let s = 0;
-      if (m.scene && r.scene === m.scene) s += 2;
-      if (m.comp && r.comp === m.comp) s += 2;
-      if (m.hint && `${r.title || ""}${r.lighting || ""}`.includes(m.hint)) s += 4;
-      if (s > bestScore) { best = r; bestScore = s; }
+  const filters = $('packFilters');
+  function revealCards() {
+    const cards = grid.querySelectorAll('article:not([hidden])');
+    $('packCount').textContent = `${cards.length} 组`;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    cards.forEach((card, i) => {
+      if (!card.animate) return;
+      card.getAnimations().forEach(animation => animation.cancel());
+      card.animate([{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}],
+        {duration:360, delay:Math.min(i, 5)*55, easing:'cubic-bezier(.22,1,.36,1)', fill:'backwards'});
     });
-    return best;
   }
-
-  grid.innerHTML = guides.map((g) => {
-    const cover = pickCover(g.match);
-    const coverHtml = cover
-      ? `<div class="guide-cover"><img src="${cover.src}" alt="${cover.title}" loading="lazy" decoding="async" /><span class="guide-cover-tag">${cover.issue} · ${cover.comp}</span></div>`
-      : "";
-    const goBtn = cover
-      ? `<button type="button" class="guide-go" data-guide-ref="${cover.id}">带这张去拍</button>`
-      : "";
-    return `
-    <article class="guide-card">
-      ${coverHtml}
-      <div class="guide-body">
-        <div class="guide-kicker">${g.kicker}</div>
-        <h3 class="guide-title">${g.title}</h3>
-        <ol class="guide-steps">${g.steps.map((s) => `<li>${s}</li>`).join("")}</ol>
-        <dl class="guide-meta">
-          <dt>适用</dt><dd>${g.when}</dd>
-          <dt>光线</dt><dd>${g.light}</dd>
-          <dt>避坑</dt><dd>${g.pitfall}</dd>
-        </dl>
-        <div class="guide-foot">
-          <span class="guide-tag">${g.tag}</span>
-          ${goBtn}
-        </div>
-      </div>
-    </article>`;
-  }).join("");
-
-  // 点「带这张去拍」：把封面样张作为参考图带进相机（与审美库同一条链路）
-  grid.addEventListener("click", async (e) => {
-    const btn = e.target.closest("[data-guide-ref]");
-    if (!btn) return;
-    const ref = state.refs.find((r) => r.id === btn.dataset.guideRef);
-    if (!ref) return;
-    buzz(8);
-    try {
-      const dataUrl = await toJpegDataUrl(ref.src);
-      if (!dataUrl) throw new Error("empty");
-      sessionStorage.setItem("apc_refs", JSON.stringify([{ dataUrl, tags: [] }]));
-      location.href = "camera.html";
-    } catch (_) {
-      toast("带入参考图失败");
+  const guides = mountPackFeed(grid, filters, revealCards);
+  const sheet = $('packSheet');
+  let selected, pose;
+  function choose(index) {
+    const shots = lensPacks[selected].shots;
+    const direction = Math.sign(index - pose);
+    pose = (index + shots.length) % shots.length;
+    $('shotMeter').style.setProperty('--progress', (pose + 1) / shots.length);
+    if (sheet.open && direction && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const node of [$('poseName'), $('poseTip')]) {
+        node.animate?.([{opacity:.18,transform:`translateX(${direction*20}px)`},{opacity:1,transform:'none'}],
+          {duration:270, easing:'ease-out'});
+      }
     }
+    $('poseProgress').textContent = `${String(pose + 1).padStart(2, '0')} / ${String(shots.length).padStart(2, '0')}`;
+    $('poseName').textContent = shots[pose][0];
+    $('poseTip').textContent = shots[pose][1];
+    [...$('poseList').children].forEach((btn,i) => btn.setAttribute('aria-pressed', String(i === pose)));
+    $('startPack').href = `camera.html?pack=${selected}&shot=${pose}`;
+    $('startPack').textContent = pose ? `从第 ${pose + 1} 张开始拍 →` : `跟着 AI 拍 · ${shots.length} 张 →`;
+  }
+  function showDetails(btn) {
+    selected = btn.dataset.details;
+    const g = guides.find(item => item.pack === selected);
+    const pack = lensPacks[selected];
+    const cover = btn.closest('article').querySelector('img');
+    $('packPhoto').src = cover?.src || 'assets/refs/ref-street.jpg';
+    $('packPhoto').style.objectPosition = ['selfie','outfit','window','denim','park'].includes(selected) ? 'center 29%' : 'center';
+    $('packName').textContent = pack.title;
+    $('packSubtitle').textContent = `${g.kicker}  /  ${pack.comps.join(' · ')}`;
+    $('poseList').innerHTML = pack.shots.map(([name],i) => `<button type="button" data-index="${i}">${name}</button>`).join('');
+    $('packNotes').innerHTML = `<dt>场景</dt><dd>${g.when}</dd><dt>光线</dt><dd>${g.light}</dd><dt>注意</dt><dd>${g.pitfall}</dd>`;
+    $('packSteps').innerHTML = g.steps.map(step => `<li>${step}</li>`).join('');
+    sheet.querySelector('details').open = false;
+    choose(0);
+    const from = cover?.getBoundingClientRect();
+    const header = sheet.querySelector('header');
+    const zoom = from?.width && from.height && sheet.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    sheet.classList.toggle('zoom-open', !!zoom);
+    sheet.showModal();
+    sheet.scrollTop = 0;
+    if (zoom) {
+      const to = header.getBoundingClientRect();
+      const scale = Math.min(from.width / to.width, from.height / to.height);
+      const dx = from.left + from.width / 2 - to.left - to.width / 2;
+      const dy = from.top + from.height / 2 - to.top - to.height / 2;
+      const transition = sheet.animate([
+        {transform:`translate(${dx}px,${dy}px) scale(${scale})`, opacity:.65, clipPath:`inset(0 0 ${Math.max(0,sheet.clientHeight-to.height)}px 0 round 20px)`},
+        {transform:'none', opacity:1, clipPath:'inset(0 0 0 0 round 0px)'}
+      ], {duration:430, easing:'cubic-bezier(.2,.85,.25,1)'});
+      transition.onfinish = () => { sheet.style.overflow = 'auto'; };
+      sheet.addEventListener('close', () => {
+        transition.cancel();
+        sheet.style.removeProperty('overflow');
+        sheet.classList.remove('zoom-open');
+      }, {once:true});
+    }
+  }
+  $('closePack').onclick = () => sheet.close();
+  $('prevPose').onclick = () => choose(pose - 1);
+  $('nextPose').onclick = () => choose(pose + 1);
+  $('poseList').onclick = e => {
+    const btn = e.target.closest('button');
+    if (btn) choose(Number(btn.dataset.index));
+  };
+  let start;
+  sheet.addEventListener('touchstart', e => { start = e.touches.length === 1 ? e.touches[0] : null; }, {passive:true});
+  sheet.addEventListener('touchend', e => {
+    if (!start) return;
+    const end = e.changedTouches[0];
+    const dx = end.clientX - start.clientX;
+    if (Math.abs(dx) > 55 && Math.abs(dx) > 2 * Math.abs(end.clientY - start.clientY)) choose(pose + (dx < 0 ? 1 : -1));
+    start = null;
+  }, {passive:true});
+  grid.addEventListener("click", (e) => {
+    const details = e.target.closest('[data-details]');
+    if (details) return showDetails(details);
+    const btn = e.target.closest("[data-pack]");
+    if (!btn) return;
+    buzz(8);
+    location.href = `camera.html?pack=${btn.dataset.pack}&shot=${btn.dataset.shot || 0}`;
   });
 })();
 
 renderDrafts(true);
+window.addEventListener('pageshow', e => { if (e.persisted) renderDrafts(false); });
 
 renderChips();
 renderWaterfall();

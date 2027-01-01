@@ -33,12 +33,18 @@ function toast(msg) {
 }
 
 // ===== 1. 加载待修照片（优先 sessionStorage -> 最新草稿 -> 杂志样张兜底）=====
-function resolveInitialPhoto() {
+async function resolveInitialPhoto() {
+  const id = new URLSearchParams(location.search).get('draft');
+  if (id) {
+    const photo = await draftsDB.get(id).catch(() => null);
+    if (!photo) toast('没有找到这张草稿，请返回首页重新选择');
+    return photo;
+  }
   try {
     const s = sessionStorage.getItem("apc_retouch_src");
     if (s) return s;
-    const drafts = JSON.parse(localStorage.getItem("apc_drafts") || "[]");
-    if (drafts.length > 0) return drafts[0].photo || drafts[0].thumb;
+    const drafts = await draftsDB.list();
+    if (drafts.length > 0) return await draftsDB.get(drafts[0].id);
   } catch (_) {}
   return "assets/refs/ref-street.jpg";
 }
@@ -499,7 +505,8 @@ $("resetBtn").addEventListener("click", () => {
   toast("所有滑轨已归零");
 });
 
-$("saveBtn").addEventListener("click", () => {
+$("saveBtn").addEventListener("click", async () => {
+  if (!state.img.naturalWidth) return;
   const outDataUrl = canvas.toDataURL("image/jpeg", 0.88);
   const thumbCanvas = document.createElement("canvas");
   const sc = Math.min(1, 320 / canvas.width);
@@ -508,16 +515,16 @@ $("saveBtn").addEventListener("click", () => {
   thumbCanvas.getContext("2d").drawImage(canvas, 0, 0, thumbCanvas.width, thumbCanvas.height);
   const thumbUrl = thumbCanvas.toDataURL("image/jpeg", 0.74);
 
-  let drafts = [];
-  try { drafts = JSON.parse(localStorage.getItem("apc_drafts") || "[]"); } catch (_) {}
-  drafts.unshift({
+  const draft = {
     id: `retouch-${Date.now()}`,
     thumb: thumbUrl,
     photo: outDataUrl,
     title: `${state.styleHint}`,
     ts: Date.now(),
-  });
-  try { localStorage.setItem("apc_drafts", JSON.stringify(drafts.slice(0, 12))); } catch (_) {}
+  };
+  $('saveBtn').disabled = true;
+  try { await draftsDB.save([draft]); }
+  catch { $('saveBtn').disabled = false; return toast('保存失败，请检查本机存储空间'); }
 
   toast("成片已存入草稿箱 ");
   setTimeout(() => { location.href = "index.html"; }, 850);
@@ -525,11 +532,11 @@ $("saveBtn").addEventListener("click", () => {
 
 state.img.crossOrigin = "anonymous";
 state.img.onload = () => {
-  const maxSide = 960;
+  const maxSide = 2560;
   const scale = Math.min(1, maxSide / Math.max(state.img.naturalWidth, state.img.naturalHeight));
   canvas.width = Math.round(state.img.naturalWidth * scale);
   canvas.height = Math.round(state.img.naturalHeight * scale);
   renderCanvas();
   debounceRetouchRun({ forceReanalyze: true, replayOnly: false });
 };
-state.img.src = resolveInitialPhoto();
+resolveInitialPhoto().then(src => { if (src) state.img.src = src; });

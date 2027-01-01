@@ -1,6 +1,5 @@
 const API_BASE = window.location.origin.startsWith("http") ? "" : "http://localhost:5173";
 const ALL_TAGS = ["构图", "光影", "姿势", "景别"];
-const PETS = ["AI", "AI", "AI", "AI"];
 
 const CUE_GLYPHS = {
   arrow_left: "←",
@@ -27,7 +26,6 @@ const state = {
   prevSmallFrame: null,
   lastAnalyzedFrame: null, // 防复读机：画面没变化时不重复碎碎念
   fullCloneActive: true,
-  petIdx: 0,
   currentAudio: null,
   ttsAbort: null,
   recog: null,
@@ -57,8 +55,6 @@ const els = {
   canvas: $("captureCanvas"),
   shutterFlash: $("shutterFlash"),
   coachBanner: $("coachBanner"),
-  petOrb: $("petOrb"),
-  petEmoji: $("petEmoji"),
   coachModeTag: $("coachModeTag"),
   coachText: $("coachText"),
   voiceEq: $("voiceEq"),
@@ -136,11 +132,16 @@ function isEchoOfSpeech(transcript) {
 }
 
 // 用户开口：立刻停掉播报和在途的建议/回答，并暂缓主动插话
+function setAnalyzing(active) {
+  state.analyzing = active;
+  $('autoModeBtn').setAttribute('aria-busy', String(active));
+}
+
 function cancelInflight(fromText) {
   if (state.analyzing) {
     if (state.analyzeAbort) state.analyzeAbort.abort();
     state.analyzeSeq++;
-    state.analyzing = false;
+    setAnalyzing(false);
   }
 
   if (state.analyzeMode !== "qa") return;
@@ -253,12 +254,13 @@ async function speak(text) {
 // ===== 2. 桌宠 & 屏幕空间叠加层同步反馈 =====
 let overlayTimer = null;
 function updateCoach(tag, text, cue = "none", cueText = "", mood = "guide") {
+  if (els.coachText.textContent !== text && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    els.coachText.animate?.([{ opacity:.35, transform:'translateY(5px)' }, { opacity:1, transform:'none' }],
+      { duration:230, easing:'ease-out' });
+  }
   els.coachModeTag.textContent = tag;
   els.coachText.textContent = text;
   els.coachBanner.dataset.mood = mood;
-  els.petOrb.classList.remove("bounce");
-  void els.petOrb.offsetWidth;
-  els.petOrb.classList.add("bounce");
 
   clearTimeout(overlayTimer);
   if (cue && cue !== "none" && CUE_GLYPHS[cue]) {
@@ -272,29 +274,88 @@ function updateCoach(tag, text, cue = "none", cueText = "", mood = "guide") {
   }
 }
 
-els.petOrb.addEventListener("click", () => {
-  state.petIdx = (state.petIdx + 1) % PETS.length;
-  els.petEmoji.textContent = PETS[state.petIdx];
-  els.petOrb.classList.remove("bounce");
-  void els.petOrb.offsetWidth;
-  els.petOrb.classList.add("bounce");
-});
 
 // ===== 3. 进入页面自动开启摄像头（失败则启用杂志模拟取景，保证随时可体验真模型）=====
+let packId = new URLSearchParams(location.search).get('pack');
+let pack = Object.hasOwn(lensPacks, packId) ? lensPacks[packId] : null;
+let shotIndex = 0;
+let previousStage = '';
+let readyFrame = null;
+let cameraSeq = 0;
+const framing = createFraming();
+
+function clearReady() {
+  framing.reset();
+  if (readyFrame) {
+    els.spatialOverlay.classList.remove('visible');
+    els.coachText.textContent = '画面已变化，稳住再看';
+    els.coachModeTag.textContent = '重新取景';
+  }
+  readyFrame = null;
+  els.shutterBtn.classList.remove('ready');
+}
+
+function invalidateAdvice() {
+  if (state.analyzing) cancelInflight(true);
+  stopSpeech();
+  clearReady();
+  els.spatialOverlay.classList.remove('visible');
+  state.lastAnalyzedFrame = null;
+  state.stableSince = 0;
+}
+
+const exposure = createExposure(() => {
+  invalidateAdvice();
+  els.coachText.textContent = '下拉压暗，上拉提亮，点太阳复位';
+  els.coachModeTag.textContent = '调整曝光';
+}, () => updateCoach('曝光不可调', '试试换个角度，避开强光'));
+
+function selectShot(index) {
+  invalidateAdvice();
+  previousStage = state.lastInstruction = '';
+  shotIndex = index;
+  if (index >= pack.shots.length) {
+    pack = packId = null;
+    framing.select(null, 0);
+    $('packBar').hidden = true;
+    history.replaceState(null, '', location.pathname);
+    updateCoach('自由拍摄', '已退出镜头包，可以继续拍');
+    return;
+  }
+  $('packBar').hidden = false;
+  framing.select(packId, index);
+  const [name, goal] = pack.shots[index];
+  $('shotTitle').textContent = `${index + 1}/${pack.shots.length} · ${name}`;
+  updateCoach(pack.title, goal);
+}
+$('nextShot').onclick = () => selectShot((shotIndex + 1) % pack.shots.length);
+$('exitPack').onclick = () => selectShot(pack.shots.length);
+
 async function startCamera() {
+  const seq = ++cameraSeq;
+  invalidateAdvice();
+  exposure.attach(null);
+  state.cameraReady = false;
+  state.prevSmallFrame = null;
   if (state.stream) {
     state.stream.getTracks().forEach((t) => t.stop());
   }
   try {
-    state.stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: state.facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: state.facingMode, width: { ideal: 1920 }, height: { ideal: 1080 } },
       audio: false,
     });
-    els.video.srcObject = state.stream;
+    if (seq !== cameraSeq) return stream.getTracks().forEach(t => t.stop());
+    state.stream = stream;
+    els.video.srcObject = stream;
+    const track = stream.getVideoTracks()[0];
+    state.facingMode = track.getSettings?.().facingMode || state.facingMode;
+    exposure.attach(track);
     state.cameraReady = true;
     els.fallbackScene.classList.add("hidden");
     els.stabilityText.textContent = "手稳住 1 秒即主动给建议";
   } catch (err) {
+    if (seq !== cameraSeq) return;
     state.cameraReady = false;
     els.fallbackScene.classList.remove("hidden");
     els.stabilityText.textContent = "模拟取景中 · 正在为你准备首条建议";
@@ -305,23 +366,25 @@ async function startCamera() {
   }
 }
 
+function drawPreview(source, width, height, maxWidth, quality) {
+  const view = $('viewfinder');
+  const crop = previewCrop(width, height, view.clientWidth, view.clientHeight);
+  const scale = Math.min(1, maxWidth / crop[2]);
+  els.canvas.width = Math.max(1, Math.round(crop[2] * scale));
+  els.canvas.height = Math.max(1, Math.round(crop[3] * scale));
+  els.canvas.getContext('2d').drawImage(source, ...crop, 0, 0, els.canvas.width, els.canvas.height);
+  return els.canvas.toDataURL('image/jpeg', quality);
+}
+
 function captureFrameBase64(maxWidth = 640, quality = 0.74) {
   const video = els.video;
   if (state.cameraReady && video.videoWidth) {
-    const scale = Math.min(1, maxWidth / video.videoWidth);
-    els.canvas.width = Math.round(video.videoWidth * scale);
-    els.canvas.height = Math.round(video.videoHeight * scale);
-    els.canvas.getContext("2d").drawImage(video, 0, 0, els.canvas.width, els.canvas.height);
-    return els.canvas.toDataURL("image/jpeg", quality);
+    return drawPreview(video, video.videoWidth, video.videoHeight, maxWidth, quality);
   }
   // 模拟取景画面抽帧（用真实的杂志街拍图做画面源，这样豆包能给出真实有效指导！）
   const img = els.fallbackImg;
   if (img && img.complete && img.naturalWidth) {
-    const scale = Math.min(1, maxWidth / img.naturalWidth);
-    els.canvas.width = Math.round(img.naturalWidth * scale);
-    els.canvas.height = Math.round(img.naturalHeight * scale);
-    els.canvas.getContext("2d").drawImage(img, 0, 0, els.canvas.width, els.canvas.height);
-    return els.canvas.toDataURL("image/jpeg", quality);
+    return drawPreview(img, img.naturalWidth, img.naturalHeight, maxWidth, quality);
   }
   els.canvas.width = 320;
   els.canvas.height = 240;
@@ -347,7 +410,13 @@ function frameDistance(a, b) {
 }
 
 setInterval(() => {
-  if (!state.autoEnabled || !state.cameraReady || !els.video.videoWidth || state.analyzing) return;
+  if (!state.cameraReady || !els.video.videoWidth || exposure.busy) return;
+  if (readyFrame) {
+    diffCtx.drawImage(els.video, 0, 0, 48, 36);
+    if (frameDistance(diffCtx.getImageData(0, 0, 48, 36).data, readyFrame) < 12) return;
+    invalidateAdvice();
+  }
+  if (!state.autoEnabled || state.analyzing) return;
   // 通话式：用户在说话、AI 在回答或正在播报时不主动插话
   if (state.speaking || state.qaPending || Date.now() < state.userTalkUntil) {
     state.stableSince = 0;
@@ -367,8 +436,8 @@ setInterval(() => {
       const stableMs = now - state.stableSince;
       const cooldownLeft = Math.max(0, 5500 - (now - state.lastAnalyzeTs), 4000 - (now - state.speechEndTs));
 
-      if (sceneChangeFromLast < 9 && state.lastAnalyzedFrame) {
-        els.stabilityText.textContent = "画面未移动 · 挪动机位后继续指导";
+      if (sceneChangeFromLast < (['pose', 'gaze'].includes(previousStage) ? 3 : 9) && state.lastAnalyzedFrame) {
+        els.stabilityText.textContent = "调整好可点「再看一眼」";
       } else if (stableMs >= 850 && cooldownLeft === 0) {
         els.stabilityText.textContent = "画面已稳住 · 搭子正在看...";
         state.lastAnalyzedFrame = cur;
@@ -411,19 +480,21 @@ function pushConvo(role, text) {
   if (state.convo.length > 12) state.convo.splice(0, state.convo.length - 12);
 }
 
-async function triggerAnalyze(mode = "proactive", question = null) {
+async function triggerAnalyze(mode = "proactive", question = null, deep = false) {
+  if (exposure.busy) return;
   if (state.analyzing && mode === "proactive") return;
+  const qKey = mode === 'qa' ? normText(question || '') : '';
+  if (mode === 'qa' && (state.qaPending || (qKey && qKey === state.lastQaKey))) return;
+  clearReady();
   const seq = ++state.analyzeSeq;
   if (state.analyzeAbort) state.analyzeAbort.abort();
   const abortCtrl = new AbortController();
   state.analyzeAbort = abortCtrl;
-  state.analyzing = true;
+  setAnalyzing(true);
   state.analyzeMode = mode;
   state.lastAnalyzeTs = Date.now();
   const history = state.convo.slice(-8); // 不含本次提问
   if (mode === "qa") {
-    const qKey = normText(question || "");
-    if (state.qaPending || (qKey && qKey === state.lastQaKey)) return;
     state.qaPending = true;
     state.qaQuestion = question || "";
     state.lastQaKey = qKey;
@@ -432,14 +503,22 @@ async function triggerAnalyze(mode = "proactive", question = null) {
   const sentFrame = state.cameraReady && els.video.videoWidth ? (() => { diffCtx.drawImage(els.video, 0, 0, 48, 36); return new Uint8ClampedArray(diffCtx.getImageData(0, 0, 48, 36).data); })() : null;
   const prevInstruction = state.lastInstruction;
 
-  const modeLabel = mode === "qa" ? "回应你的提问" : "主动实时建议";
+  const modeLabel = deep ? '深度分析' : mode === "qa" ? "回应你的提问" : "主动实时建议";
+  if (deep) {
+    stopSpeech();
+    updateCoach('深度分析', '请保持取景，正在检查细节…', 'none', '', 'thinking');
+  }
   if (mode === "qa") {
     updateCoach("正在听你看画面", `「${question}」`, "none", "", "thinking");
   }
 
-  const { ref_mode, references } = getRefPayload();
+  const { ref_mode, references } = pack?.personal ? {
+    ref_mode: 'multi_tag', references:[{image_base64:pack.src, tags:[['构图','景别'],['光影'],pack.guide.when === '人像' ? ['姿势'] : ['构图','光影']][shotIndex]}],
+  } : getRefPayload();
   const payload = {
-    frame_base64: captureFrameBase64(),
+    frame_base64: deep ? captureFrameBase64(1280, 0.9) : captureFrameBase64(),
+    deep_mode: deep,
+    fast_mode: !deep && $('liveModel').value === 'mini',
     mode,
     question,
     ref_mode,
@@ -447,25 +526,37 @@ async function triggerAnalyze(mode = "proactive", question = null) {
     mock_mode: els.mockToggle.checked,
     prev_instruction: prevInstruction,
     facing_mode: state.facingMode,
+    pack_id: pack ? packId : null,
+    shot: shotIndex,
+    previous_stage: previousStage,
+    exposure: exposure.info(),
     history,
   };
 
   try {
-    const resp = await fetch(`${API_BASE}/api/analyze`, {
+    const request = body => fetch(`${API_BASE}/api/analyze`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
       signal: abortCtrl.signal,
     });
+    let resp = await request(payload);
+    const fallback = (deep || !payload.fast_mode) && !resp.ok && resp.status >= 500;
+    if (fallback && seq === state.analyzeSeq && !abortCtrl.signal.aborted) {
+      els.coachModeTag.textContent = '当前模型不可用 · 转 Mini';
+      resp = await request({ ...payload, deep_mode: false, fast_mode:true });
+    }
     if (seq !== state.analyzeSeq) return;
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
     if (seq !== state.analyzeSeq || abortCtrl.signal.aborted) return;
-    if (sentFrame && state.cameraReady && els.video.videoWidth && state.lastAnalyzedFrame) {
+    if (sentFrame && state.cameraReady && els.video.videoWidth) {
       diffCtx.drawImage(els.video, 0, 0, 48, 36);
       const nowFrame = new Uint8ClampedArray(diffCtx.getImageData(0, 0, 48, 36).data);
-      if (frameDistance(nowFrame, sentFrame) > 35 && mode === "proactive") {
+      if (frameDistance(nowFrame, sentFrame) > (data.ready_to_shoot ? 12 : 35) && mode === "proactive") {
+        state.lastAnalyzedFrame = null;
         els.stabilityText.textContent = "画面已变动 · 已跳过过期建议";
+        if (deep) updateCoach('画面已变动', '稳住后再点深度分析');
         return;
       }
     }
@@ -473,20 +564,28 @@ async function triggerAnalyze(mode = "proactive", question = null) {
     let overlay = data.overlay;
     let overlayLabel = data.overlay_label;
     let petMood = data.pet_mood;
-    const hasMove = /(左|右|往前|后退|靠近|推近|拉远|压低|抬高|仰|俯)/.test(instruction);
-    if (overlay === "shutter_ready" && hasMove && mode === "proactive") {
-      overlay = /左/.test(instruction) ? "arrow_left" : /右/.test(instruction) ? "arrow_right" : "level_line";
-      overlayLabel = /左/.test(instruction) ? "向左微调" : /右/.test(instruction) ? "向右微调" : "保持水平稳定";
-      petMood = "guide";
+    if (mode === 'proactive') {
+      previousStage = data.stage || '';
+      state.lastInstruction = instruction;
+      state.lastAnalyzedFrame = sentFrame;
+      if (sentFrame && data.ready_to_shoot === true && !data.used_mock) {
+        readyFrame = sentFrame;
+        els.shutterBtn.classList.add('ready');
+        els.stabilityText.textContent = '保持住 · 可以拍了';
+      }
     }
-    state.lastInstruction = instruction;
     pushConvo("assistant", instruction);
-    const tag = data.used_mock ? `${modeLabel} · 演示` : modeLabel;
-    updateCoach(tag, instruction, overlay, overlayLabel, petMood);
+    const role = data.target === 'subject' ? '给镜头前的你' : data.target ? '给摄影者' : modeLabel;
+    const tag = data.used_mock ? `${modeLabel} · 演示` : fallback ? `已转 Mini · ${role}` : deep ? `深度 · ${role}` : role;
+    els.coachModeTag.title = data.model || '';
+    const sunHint = exposure.info() && /小太阳|曝光/.test(instruction);
+    updateCoach(tag, instruction, sunHint || data.guide || readyFrame ? 'none' : overlay, overlayLabel, petMood);
+    if (mode === 'proactive' && !data.used_mock) framing.show(data);
     speak(instruction);
   } catch (err) {
     if (seq !== state.analyzeSeq || abortCtrl.signal.aborted) return;
     // 请求失败时不再播与画面无关的固定动作指令，避免误导
+    if (deep) return updateCoach('分析未完成', '检查网络或模型配置后重试');
     if (mode === "qa") {
       const msg = "刚才没连上，你再说一遍";
       updateCoach(`${modeLabel} · 连接失败`, msg, "none", "", "guide");
@@ -496,7 +595,7 @@ async function triggerAnalyze(mode = "proactive", question = null) {
     }
   } finally {
     if (seq === state.analyzeSeq) {
-      state.analyzing = false;
+      setAnalyzing(false);
       if (mode === "qa") state.qaPending = false;
     }
   }
@@ -519,13 +618,10 @@ function playShutterClick() {
   } catch (_) {}
 }
 
-function refreshAlbumThumb() {
-  let drafts = [];
-  try {
-    drafts = JSON.parse(localStorage.getItem("apc_drafts") || "[]");
-  } catch (_) {}
+async function refreshAlbumThumb() {
+  const drafts = await draftsDB.list().catch(() => []);
   if (drafts.length > 0) {
-    els.albumThumb.href = "retouch.html";
+    els.albumThumb.href = `retouch.html?draft=${encodeURIComponent(drafts[0].id)}`;
     els.albumThumb.title = "点击进入 AI 多光标调色";
     els.lastShotImg.src = drafts[0].thumb;
     els.lastShotImg.classList.remove("hidden");
@@ -537,40 +633,53 @@ function refreshAlbumThumb() {
   }
 }
 
-els.shutterBtn.addEventListener("click", () => {
+els.shutterBtn.addEventListener("click", async () => {
+  if (exposure.busy || els.shutterBtn.disabled) return;
+  invalidateAdvice();
   if (navigator.vibrate) navigator.vibrate(18);
   playShutterClick();
   els.shutterFlash.classList.remove("fire");
   void els.shutterFlash.offsetWidth;
   els.shutterFlash.classList.add("fire");
 
-  const fullPhoto = captureFrameBase64(800, 0.82);
+  const fullPhoto = captureFrameBase64(Infinity, 0.94);
   const thumb = captureFrameBase64(320, 0.72);
-  let drafts = [];
-  try {
-    drafts = JSON.parse(localStorage.getItem("apc_drafts") || "[]");
-  } catch (_) {}
-  drafts.unshift({
+  const currentShot = shotIndex;
+  const currentPack = pack;
+  const draft = {
     id: `shot-${Date.now()}`,
     thumb,
     photo: fullPhoto,
-    title: state.references.length ? "同款复刻" : "随手抓拍",
+    title: pack ? pack.shots[shotIndex][0] : state.references.length ? "同款复刻" : "随手抓拍",
     ts: Date.now(),
-  });
-  const failed = [];
+  };
+  els.shutterBtn.disabled = true;
   try {
-    sessionStorage.setItem("apc_retouch_src", fullPhoto);
-  } catch (_) { failed.push("session"); }
-  try {
-    localStorage.setItem("apc_drafts", JSON.stringify(drafts.slice(0, 12)));
-  } catch (_) { failed.push("drafts"); }
-  const stored = JSON.parse(localStorage.getItem("apc_drafts") || "[]").some((d) => d.id === drafts[0].id);
-  if (!stored || failed.length) {
+    await draftsDB.save([draft]);
+  } catch {
     updateCoach("保存失败", "草稿箱已满或浏览器存储不足，请先删除旧草稿后重试", "none", "", "guide");
-  } else {
-    refreshAlbumThumb();
-    updateCoach("已拍下保存", "这张已存入草稿箱，可继续拍或回首页修图", "shutter_ready", "已存入相册草稿", "happy");
+    return;
+  } finally { els.shutterBtn.disabled = false; }
+  refreshAlbumThumb();
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches && els.albumThumb.animate) {
+    const tile = document.createElement('img');
+    tile.src = thumb;
+    const dest = els.albumThumb.getBoundingClientRect();
+    const view = $('viewfinder').getBoundingClientRect();
+    tile.style.cssText = `position:fixed;pointer-events:none;z-index:50;object-fit:cover;border-radius:10px;border:2px solid white;left:${dest.left}px;top:${dest.top}px;width:${dest.width}px;height:${dest.height}px`;
+    document.body.append(tile);
+    tile.animate([{transform:`translate(${view.left+view.width/2-dest.left-dest.width/2}px,${view.top+view.height/2-dest.top-dest.height/2}px) scale(2.4) rotate(-5deg)`},{transform:'none'}],
+      {duration:450,easing:'cubic-bezier(.25,.7,.3,1)'}).finished.finally(() => tile.remove());
   }
+  if (currentPack !== pack || currentShot !== shotIndex) return;
+  if (pack) {
+    selectShot(shotIndex + 1);
+    if (pack) {
+      els.coachModeTag.textContent = '已保存 · 下一张';
+      return;
+    }
+  }
+  updateCoach('已拍下保存', '这张已存入本机草稿箱', 'none', '', 'happy');
 });
 
 // ===== 7. 免按键通话式连续语音监听（你一开口立刻打断当前 TTS 并结合画面回答！）=====
@@ -800,7 +909,8 @@ els.ttsToggleBtn.addEventListener("click", () => {
 els.autoModeBtn.addEventListener("click", () => {
   state.autoEnabled = !state.autoEnabled;
   els.autoModeBtn.classList.toggle("active", state.autoEnabled);
-  els.copilotLabel.textContent = state.autoEnabled ? "AI 副驾实时看画面" : "AI 副驾已暂停";
+  els.copilotLabel.textContent = state.autoEnabled ? "AI 指导" : "已暂停";
+  if (!state.autoEnabled && state.analyzeMode !== 'qa') invalidateAdvice();
   els.stabilityText.textContent = state.autoEnabled ? "手稳住 1 秒即主动给建议" : "主动指导已暂停 · 仍可随时开口问";
 });
 
@@ -809,11 +919,26 @@ els.analyzeNowBtn.addEventListener("click", () => {
   triggerAnalyze("proactive");
 });
 
+try { if (localStorage.getItem('apc_live_model') === 'lite') $('liveModel').value = 'lite'; } catch {}
+$('liveModel').onchange = () => {
+  invalidateAdvice();
+  const model = $('liveModel').value;
+  try { localStorage.setItem('apc_live_model', model); } catch {}
+  updateCoach('实时指导', `已切换到 ${model === 'mini' ? 'Mini' : 'Lite'}`);
+};
+$('deepBtn').onclick = async () => {
+  if (state.qaPending || exposure.busy) return;
+  if (state.analyzing) cancelInflight(true);
+  $('deepBtn').disabled = true;
+  try { await triggerAnalyze('proactive', null, true); }
+  finally { $('deepBtn').disabled = false; }
+};
+
 // ===== 10. 启动初始化：接收首页参考图 + 自动开摄像头 + 自动开启免按键语音监听 =====
 (function init() {
   try {
     const raw = sessionStorage.getItem("apc_refs");
-    if (raw) {
+    if (raw && !pack) {
       sessionStorage.removeItem("apc_refs");
       const list = JSON.parse(raw);
       list.slice(0, 3).forEach((r, i) => {
@@ -825,6 +950,16 @@ els.analyzeNowBtn.addEventListener("click", () => {
 
   renderReferences();
   refreshAlbumThumb();
+  if (pack) {
+    try {
+      const recent = readPackIds('apc_recent').filter(id => id !== packId);
+      localStorage.setItem('apc_recent', JSON.stringify([packId, ...recent].slice(0, 12)));
+    } catch { /* 不影响拍摄 */ }
+    if (!pack.personal) els.fallbackImg.src = `assets/refs/ref-${pack.guide.cover}.jpg`;
+    const start = Number(new URLSearchParams(location.search).get('shot'));
+    selectShot(Number.isInteger(start) && pack.shots[start] ? start : 0);
+  }
+  if (packId === 'selfie') state.facingMode = 'user';
   startCamera();
   els.voiceAskBtn.classList.remove("listening");
   els.micTxt.textContent = "点击开启";

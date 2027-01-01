@@ -1,0 +1,56 @@
+#sunPanel:not([hidden]) {
+  position:absolute; z-index:6; right:10px; top:53%; transform:translateY(-50%);
+  display:grid; justify-items:center; padding:5px 4px 9px; gap:5px;
+  background:rgba(15,14,12,.58); border-radius:18px; color:#ffda84;
+  font:11px system-ui; font-variant-numeric:tabular-nums;
+}
+#sunRange { writing-mode:vertical-lr; direction:rtl; width:34px; height:clamp(54px,13dvh,134px); accent-color:#ffda84; touch-action:none; }
+#sunReset { font-size:22px; background:none; color:inherit; width:38px; height:34px; border:none; }
+#packBar:not([hidden]) { display:flex; gap:8px; align-items:center; padding:6px 0; font-size:13px; color:#f4dfb3; }
+#shotTitle { flex:1; }
+#packBar button { color:inherit; background:#ffffff12; border:1px solid #ffffff25; border-radius:18px; padding:7px 11px; }
+#packBar:not([hidden]) ~ .ref-header, #packBar:not([hidden]) ~ .ref-list { display:none; }
+#shutterBtn.ready .shutter-inner { background:#9fd8ae; box-shadow:0 0 24px #9fd8ae80; }
+
+#framing,#framing svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:4; }
+#framing svg * { fill:none; stroke:#ffe3a0; stroke-width:1.6px; vector-effect:non-scaling-stroke; }
+#framing #compositionLine { stroke:#fff; stroke-width:1px; opacity:.32; transition:opacity .2s; }
+#framing.quiet #compositionLine { opacity:0; }
+#moveTarget { stroke-dasharray:5 4; }
+#moveArrow { position:absolute; z-index:5; font:26px/1 system-ui; color:#ffe3a0; text-shadow:0 1px 4px #000; }
+#sunPanel[data-hint] { outline:2px solid #ffda84; }
+#sunPanel[data-hint]::before { content:attr(data-hint); position:absolute; right:110%; top:40%; font-size:28px; text-shadow:0 1px 4px #000; }
+.top-bar,.shutter-bar,.ref-panel { background:#101210; border:0; }
+.viewfinder-wrap::after,.shutter-btn::after { display:none; }
+.shutter-btn,.speech-card,.cue-box,.mic-orb.listening,.copilot-pill.active .live-dot { animation:none; box-shadow:none; }
+.shutter-inner { background:white; }
+.pet-coach { justify-content:center; }
+.speech-card { flex:0 1 auto; text-align:center; background:#0c110dc9; border:0; border-radius:15px; padding:10px 16px; }
+.speech-meta { justify-content:center; }
+.coach-text { font-size:15px; line-height:1.45; font-weight:500; }
+.coach-tag,#packBar:not([hidden]) { color:#d8dfd2; }
+.cue-box { border:0; background:#10121099; border-radius:12px; }
+#gridToggle { min-width:42px; }
+.analysis-actions { display:flex; gap:5px; align-items:center; }
+#liveModel { color:#d8dfd2; font-size:12px; background:#222720; border:0; border-radius:8px; padding:5px 2px; }
+.analysis-actions button { text-decoration:none; padding:6px 3px; font-size:12px; }
+#deepBtn { color:#f5d8a6; }
+#deepBtn:disabled { opacity:.58; }
+@media(max-width:370px) { .shutter-bar { padding-inline:6px; } .analysis-actions { gap:2px; } .analysis-actions button { font-size:11px; padding-inline:1px; } }
+@media(max-width:560px) { .top-bar .icon-btn { padding:0 7px; min-height:34px; } }
+
+@keyframes readyRing { from { opacity:.95; transform:scale(.93) } to { opacity:0; transform:scale(1.22) } }
+@keyframes exposureHint { 50% { box-shadow:0 0 0 6px #ffda8438 } }
+@keyframes targetTrace { to { stroke-dashoffset:-18 } }
+@keyframes thinkGlow { from { box-shadow:0 0 0 1px #ffdaa560 } to { box-shadow:0 0 0 6px #ffdaa510,0 0 12px #ffdaa595 } }
+#autoModeBtn[aria-busy=true] .live-dot { background:#ffdaa5; }
+@media (prefers-reduced-motion:no-preference) {
+  #autoModeBtn[aria-busy=true] .live-dot { animation:thinkGlow .85s ease-in-out alternate infinite; }
+  #shutterBtn { position:relative; }
+  #shutterBtn .shutter-inner { transition:background-color .24s,box-shadow .24s,transform .2s; }
+  #shutterBtn.ready::after { display:block; pointer-events:none; inset:-7px; border:2px solid #a9e5b9; animation:readyRing .85s ease-out both; }
+  #sunPanel[data-hint] { animation:exposureHint .68s ease-in-out 2; }
+  #moveTarget:not([width="0"]) { animation:targetTrace 1.2s linear 2; }
+  #gridToggle,#packBar button { transition:transform .18s; }
+  #gridToggle:active,#packBar button:active { transform:scale(.92); }
+}
