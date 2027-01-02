@@ -5,6 +5,14 @@
   font:11px system-ui; font-variant-numeric:tabular-nums;
 }
 #sunRange { writing-mode:vertical-lr; direction:rtl; width:34px; height:clamp(54px,13dvh,134px); accent-color:#ffda84; touch-action:none; }
+#zoomPanel:not([hidden]) { position:absolute; z-index:6; left:50%; bottom:56px; transform:translateX(-50%); display:flex; align-items:center; gap:9px; padding:5px 12px; border-radius:22px; color:#fff; background:#101510a8; backdrop-filter:blur(10px); }
+#zoomRange { width:100px; accent-color:#ffda84; touch-action:pan-x; }
+#zoomValue { min-width:33px; font:12px system-ui; font-variant-numeric:tabular-nums; }
+#zoomReset { width:34px; height:30px; color:inherit; border:0; border-radius:15px; background:#ffffff20; }
+#digitalZoom { display:flex; align-items:center; gap:5px; min-height:24px; }
+#digitalZoom button { min-width:33px; height:26px; padding:0 6px; color:#d8dfd2; background:transparent; border:0; border-radius:15px; font:12px system-ui; }
+#digitalZoom [aria-pressed=true] { color:#172017; background:#dce9cf; }
+#digitalZoom button[hidden] { display:none; }
 #sunReset { font-size:22px; background:none; color:inherit; width:38px; height:34px; border:none; }
 #packBar:not([hidden]) { display:flex; gap:8px; align-items:center; padding:6px 0; font-size:13px; color:#f4dfb3; }
 #shotTitle { flex:1; }
@@ -12,11 +20,11 @@
 #packBar:not([hidden]) ~ .ref-header, #packBar:not([hidden]) ~ .ref-list { display:none; }
 #shutterBtn.ready .shutter-inner { background:#9fd8ae; box-shadow:0 0 24px #9fd8ae80; }
 
-#framing,#framing svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:4; }
+#framing,#framing svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:4; overflow:visible; }
 #framing svg * { fill:none; stroke:#ffe3a0; stroke-width:1.6px; vector-effect:non-scaling-stroke; }
 #framing #compositionLine { stroke:#fff; stroke-width:1px; opacity:.32; transition:opacity .2s; }
 #framing.quiet #compositionLine { opacity:0; }
-#moveTarget { stroke-dasharray:5 4; }
+#moveTarget { stroke-dasharray:5 4; transition:x .22s,y .22s,width .22s,height .22s; }
 #moveArrow { position:absolute; z-index:5; font:26px/1 system-ui; color:#ffe3a0; text-shadow:0 1px 4px #000; }
 #sunPanel[data-hint] { outline:2px solid #ffda84; }
 #sunPanel[data-hint]::before { content:attr(data-hint); position:absolute; right:110%; top:40%; font-size:28px; text-shadow:0 1px 4px #000; }

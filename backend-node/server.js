@@ -287,7 +287,7 @@ async function callDoubaoResponses(reqBody) {
       throw new Error(`Ark API returned empty text: ${rawText.slice(0, 300)}`);
     }
 
-    const advice = coach.decision(instruction, reqBody.mode === 'qa');
+    const advice = coach.decision(instruction, reqBody.mode === 'qa', reqBody.guide_part);
     const cues = advice.target === 'photographer' && !advice.ready_to_shoot && ['composition', 'light'].includes(advice.stage)
       ? inferVisualCues(advice.instruction, reqBody.mode) : {};
     return {

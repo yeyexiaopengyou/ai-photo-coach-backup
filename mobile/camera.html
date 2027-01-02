@@ -46,6 +46,11 @@
         <input id="sunRange" type="range" aria-label="曝光补偿，上拉提亮，下拉压暗" />
         <output id="sunValue" for="sunRange"></output>
       </div>
+      <div id="zoomPanel" hidden>
+        <button id="zoomReset" type="button" title="恢复 1× 或默认倍率" aria-label="恢复默认变焦">1×</button>
+        <input id="zoomRange" type="range" aria-label="相机变焦倍率" />
+        <output id="zoomValue" for="zoomRange"></output>
+      </div>
 
       <div id="framing" aria-hidden="true">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -120,6 +125,11 @@
       </a>
 
       <div class="shutter-center">
+        <div id="digitalZoom" role="group" aria-label="取景倍率；2×、3×不可用时为数字裁切">
+          <button type="button" data-zoom="1" aria-pressed="true">1×</button>
+          <button type="button" data-zoom="2" aria-pressed="false">2×</button>
+          <button type="button" data-zoom="3" aria-pressed="false">3×</button>
+        </div>
         <button id="shutterBtn" class="shutter-btn" aria-label="拍照快门">
           <span class="shutter-inner"></span>
         </button>
@@ -143,6 +153,7 @@
   <script src="packs.js"></script>
   <script src="exposure.js"></script>
   <script src="framing.js"></script>
+  <script src="zoom.js"></script>
   <script src="drafts.js"></script>
   <script src="app.js"></script>
 </body>

@@ -11,7 +11,7 @@ function createExposure(onChange, onFailure) {
     current = null;
     panel.hidden = true;
     try {
-      const caps = track?.getCapabilities?.().exposureCompensation;
+      const caps = track?.getCapabilities?.().exposureCompensation ?? track?.getCapabilities?.().exposureComp;
       const ev = track?.getSettings?.().exposureCompensation;
       if (!caps || !track.applyConstraints || ![caps.min, caps.max, ev].every(Number.isFinite) || caps.max <= caps.min) return;
       current = { track, initial: ev, ev, min: caps.min, max: caps.max, busy: false };

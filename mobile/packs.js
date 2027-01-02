@@ -138,6 +138,7 @@ function syncPersonalPacks(refs) {
     lensPacks[ref.id] = {
       title:clean(ref.title) || '我的参考图', personal:true, src:ref.src, comps:[comp],
       guide:{ kicker:'我的 · 跟拍', when:clean(ref.scene) || '参考图场景', light, pitfall:'以现场环境为准，忽略无法复现的元素' },
+      guide_parts:ref.scene === '人像' ? ['person','head','hand'] : ['person','hand','person'],
       shots:[['找机位',`参考原图的${comp}，对齐主体位置和景别`],['找光线',`观察参考图的${light}，让主体靠近相似光源`],
         ['复刻细节',ref.scene === '人像' ? '对照参考图的身体方向、手势和视线，优先调整最明显的差异' : '对照原图的前后层次、角度和留白，完成拍摄']],
     };

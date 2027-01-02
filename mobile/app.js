@@ -309,6 +309,43 @@ const exposure = createExposure(() => {
   els.coachText.textContent = '下拉压暗，上拉提亮，点太阳复位';
   els.coachModeTag.textContent = '调整曝光';
 }, () => updateCoach('曝光不可调', '试试换个角度，避开强光'));
+const zoom = createZoom(value => {
+  digitalZoom = value;
+  document.querySelectorAll('#digitalZoom [data-zoom]').forEach(btn => btn.setAttribute('aria-pressed', String(Number(btn.dataset.zoom) === value)));
+  framing.reset();
+  clearReady();
+  $('viewfinder').dataset.cropZoom = '';
+  els.stabilityText.textContent = `取景 ${value.toFixed(1)}×`;
+}, () => updateCoach('相机变焦不可用', '改用屏幕上的 1×、2× 或 3×取景'));
+let digitalZoom = 1;
+let nativeZoomActive = false;
+
+async function setDigitalZoom(value) {
+  if (zoom.busy) return;
+  digitalZoom = value;
+  $('viewfinder').dataset.cropZoom = value > 1 && !zoom.info() ? String(value) : '';
+  document.querySelectorAll('#digitalZoom [data-zoom]').forEach(btn => btn.setAttribute('aria-pressed', String(Number(btn.dataset.zoom) === value)));
+  state.lastAnalyzedFrame = null;
+  if (state.analyzing) cancelInflight(true);
+  clearReady();
+  if (zoom.info()) {
+    const done = await zoom.set(value);
+    if (done) {
+      $('viewfinder').dataset.cropZoom = '';
+      els.stabilityText.textContent = `镜头 ${value.toFixed(1)}×`;
+    } else if (!zoom.info()) {
+      $('viewfinder').dataset.cropZoom = value > 1 ? String(value) : '';
+      els.stabilityText.textContent = `数字裁切 ${value}×`;
+    } else {
+      const current = zoom.info().value;
+      digitalZoom = current;
+      document.querySelectorAll('#digitalZoom [data-zoom]').forEach(btn => btn.setAttribute('aria-pressed', String(Number(btn.dataset.zoom) === current)));
+      $('viewfinder').dataset.cropZoom = '';
+      els.stabilityText.textContent = `相机保持 ${current.toFixed(1)}×`;
+    }
+  } else els.stabilityText.textContent = `数字裁切 ${value}×`;
+}
+document.querySelectorAll('#digitalZoom [data-zoom]').forEach(btn => btn.onclick = () => { void setDigitalZoom(Number(btn.dataset.zoom)); });
 
 function selectShot(index) {
   invalidateAdvice();
@@ -325,7 +362,8 @@ function selectShot(index) {
   $('packBar').hidden = false;
   framing.select(packId, index);
   const [name, goal] = pack.shots[index];
-  $('shotTitle').textContent = `${index + 1}/${pack.shots.length} · ${name}`;
+  const part = framing.partForCurrentShot();
+  $('shotTitle').textContent = `${index + 1}/${pack.shots.length} · ${name}${part ? ` · ${{person:'站位',head:'头部',hand:'手势'}[part]}` : ''}`;
   updateCoach(pack.title, goal);
 }
 $('nextShot').onclick = () => selectShot((shotIndex + 1) % pack.shots.length);
@@ -335,6 +373,7 @@ async function startCamera() {
   const seq = ++cameraSeq;
   invalidateAdvice();
   exposure.attach(null);
+  zoom.attach(null);
   state.cameraReady = false;
   state.prevSmallFrame = null;
   if (state.stream) {
@@ -351,6 +390,23 @@ async function startCamera() {
     const track = stream.getVideoTracks()[0];
     state.facingMode = track.getSettings?.().facingMode || state.facingMode;
     exposure.attach(track);
+    zoom.attach(track);
+    const nativeZoom = zoom.info();
+    if (nativeZoom) {
+      nativeZoomActive = true;
+      document.querySelectorAll('#digitalZoom [data-zoom]').forEach(btn => { btn.hidden = false; });
+      const low = Math.ceil(nativeZoom.min * 10) / 10;
+      const high = Math.floor(nativeZoom.max * 10) / 10;
+      document.querySelectorAll('#digitalZoom [data-zoom]').forEach(btn => {
+        const v = Number(btn.dataset.zoom);
+        btn.hidden = v < low || v > high;
+      });
+    } else { nativeZoomActive = false; document.querySelectorAll('#digitalZoom [data-zoom]').forEach(btn => { btn.hidden = false; }); }
+    const restored = Math.min(zoom.info()?.max || digitalZoom, Math.max(zoom.info()?.min || digitalZoom, digitalZoom));
+    if (zoom.info()) { await zoom.set(restored); $('viewfinder').dataset.cropZoom=''; }
+    digitalZoom = restored;
+    if (seq !== cameraSeq) return stream.getTracks().forEach(t => t.stop());
+    document.querySelectorAll('#digitalZoom [data-zoom]').forEach(btn => btn.setAttribute('aria-pressed', String(Number(btn.dataset.zoom) === digitalZoom)));
     state.cameraReady = true;
     els.fallbackScene.classList.add("hidden");
     els.stabilityText.textContent = "手稳住 1 秒即主动给建议";
@@ -367,12 +423,16 @@ async function startCamera() {
 }
 
 function drawPreview(source, width, height, maxWidth, quality) {
+  const digitalCrop = digitalZoom > 1 && !nativeZoomActive ? { width: width/digitalZoom, height:height/digitalZoom,
+    x:(width-width/digitalZoom)/2, y:(height-height/digitalZoom)/2 } : null;
+  const crop = digitalCrop || {x:0,y:0,width,height};
   const view = $('viewfinder');
-  const crop = previewCrop(width, height, view.clientWidth, view.clientHeight);
-  const scale = Math.min(1, maxWidth / crop[2]);
-  els.canvas.width = Math.max(1, Math.round(crop[2] * scale));
-  els.canvas.height = Math.max(1, Math.round(crop[3] * scale));
-  els.canvas.getContext('2d').drawImage(source, ...crop, 0, 0, els.canvas.width, els.canvas.height);
+  const fitted = previewCrop(crop.width,crop.height,view.clientWidth,view.clientHeight);
+  const x = crop.x + fitted[0], y = crop.y + fitted[1], w = fitted[2], h = fitted[3];
+  const scale = Math.min(1, maxWidth / w);
+  els.canvas.width = Math.max(1, Math.round(w * scale));
+  els.canvas.height = Math.max(1, Math.round(h * scale));
+  els.canvas.getContext('2d').drawImage(source,x,y,w,h,0,0,els.canvas.width,els.canvas.height);
   return els.canvas.toDataURL('image/jpeg', quality);
 }
 
@@ -481,7 +541,7 @@ function pushConvo(role, text) {
 }
 
 async function triggerAnalyze(mode = "proactive", question = null, deep = false) {
-  if (exposure.busy) return;
+  if (exposure.busy || zoom.busy) return;
   if (state.analyzing && mode === "proactive") return;
   const qKey = mode === 'qa' ? normText(question || '') : '';
   if (mode === 'qa' && (state.qaPending || (qKey && qKey === state.lastQaKey))) return;
@@ -516,7 +576,7 @@ async function triggerAnalyze(mode = "proactive", question = null, deep = false)
     ref_mode: 'multi_tag', references:[{image_base64:pack.src, tags:[['构图','景别'],['光影'],pack.guide.when === '人像' ? ['姿势'] : ['构图','光影']][shotIndex]}],
   } : getRefPayload();
   const payload = {
-    frame_base64: deep ? captureFrameBase64(1280, 0.9) : captureFrameBase64(),
+    frame_base64: deep ? captureFrameBase64(1280, 0.9) : captureFrameBase64(640,0.74),
     deep_mode: deep,
     fast_mode: !deep && $('liveModel').value === 'mini',
     mode,
@@ -530,6 +590,8 @@ async function triggerAnalyze(mode = "proactive", question = null, deep = false)
     shot: shotIndex,
     previous_stage: previousStage,
     exposure: exposure.info(),
+    zoom: zoom.info()?.value || digitalZoom,
+    guide_part: framing.partForCurrentShot(),
     history,
   };
 

@@ -15,12 +15,19 @@ const framingLines = {
   水平: 'M0 66.67H100',
   关闭: '',
 };
+const shotParts = {
+  window:['person','head','person','head','head'], park:['person','head','head'],
+  together:['person','person','person'], selfie:['head','person'], denim:['person','hand'],
+  outfit:['person','person','person'], neon:['person','head'], sunset:['person','person','hand'],
+  landmark:['person','head','head'], hike:['person','person'], friends:['person','person'],
+};
 const shotLines = { corridor: ['中轴', '纵深'], sunset: ['水平','水平','水平'], food: ['三角','关闭'], city: ['对角','三分','中轴'], desk: ['对角','关闭','关闭'] };
 
 function createFraming() {
   const el = id => document.getElementById(id);
   const modes = ['自动', ...Object.keys(framingLines)];
   let mode = 0, auto = '三分', timer;
+  let currentPack = null, currentShot = 0;
   function refresh() {
     el('compositionLine').setAttribute('d', framingLines[mode ? modes[mode] : auto]);
     el('gridToggle').textContent = modes[mode];
@@ -38,13 +45,15 @@ function createFraming() {
   function show(data) {
     reset();
     if (data.ready_to_shoot) { el('framing').classList.add('quiet'); return; }
+    const expectedPart = currentPack?.startsWith('user-') ? lensPacks[currentPack]?.guide_parts?.[currentShot] : shotParts[currentPack]?.[currentShot];
+    const guide = data.guide && (!expectedPart || data.guide.part === expectedPart) ? data.guide : null;
     const text = data.instruction || '';
     if (!el('sunPanel').hidden && /小太阳|曝光/.test(text)) {
       const down = /下拉|往下|向下|降低|调低|压暗|降曝光/.test(text);
       const up = /上拉|往上|向上|提高|调高|提亮/.test(text);
       el('sunPanel').dataset.hint = down === up ? '☀' : down ? '↓' : '↑';
-    } else if (data.guide) {
-      const { from: [x,y], to: [tx,ty], part } = data.guide;
+    } else if (guide) {
+      const { from: [x,y], to: [tx,ty], part } = guide;
       const frame = el('framing');
       frame.classList.add('quiet');
       const angle = Math.atan2((ty-y)*frame.clientHeight, (tx-x)*frame.clientWidth);
@@ -59,6 +68,7 @@ function createFraming() {
     timer = setTimeout(reset, 3800);
   }
   refresh();
-  return { reset, show, select(id, index) { reset(); auto = shotLines[id]?.[index] || '三分'; refresh(); } };
+  return { reset, show, partForCurrentShot(){return currentPack?.startsWith('user-') ? lensPacks[currentPack]?.guide_parts?.[currentShot] || null : shotParts[currentPack]?.[currentShot] || null;},
+    select(id, index) { reset(); currentPack=id; currentShot=index; auto = shotLines[id]?.[index] || '三分'; refresh(); } };
 }
-if (typeof module !== 'undefined') module.exports = { previewCrop, framingLines, shotLines };
+if (typeof module !== 'undefined') module.exports = { previewCrop, framingLines, shotLines, shotParts };

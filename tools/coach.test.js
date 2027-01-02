@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const coach = require('../backend-node/coach');
 const { lensPacks } = require('../mobile/packs');
 const createExposure = require('../mobile/exposure');
-const { previewCrop, framingLines, shotLines } = require('../mobile/framing');
+const { previewCrop, framingLines, shotLines, shotParts } = require('../mobile/framing');
+const createZoom = require('../mobile/zoom');
 
 test('取景裁切与构图线', () => {
   assert.deepEqual(previewCrop(1600, 900, 400, 600), [500, 0, 600, 900]);
@@ -14,13 +15,46 @@ test('取景裁切与构图线', () => {
   }
 });
 
-test('位置箭头只接受有效的被拍者平移坐标', () => {
+test('保存与分析采用同一取景居中裁切', () => {
+  const {x,y,w,h}=(()=>{const [x,y,w,h]=previewCrop(1920,1080,360,640);return{x,y,w,h};})();
+  assert.deepEqual([x,y,w,h],[656.25,0,607.5,1080]);
+});
+
+test('位置箭头只接受当前被拍者部位的有效平移坐标', () => {
   const guide = { part: 'head', from: [45, 25], to: [45, 32] };
-  const response = extra => coach.decision(JSON.stringify({ instruction: '头低一点', stage: 'pose', target: 'subject', guide, ...extra }));
+  const response = extra => coach.decision(JSON.stringify({ instruction: '头低一点', stage: 'pose', target: 'subject', requested_part:'head', guide, ...extra }), false, 'head');
   assert.deepEqual(response({}).guide, guide);
   assert.equal(response({ target: 'photographer' }).guide, null);
+  assert.equal(response({ requested_part:'hand' }).guide, null);
+  assert.equal(response({ requested_part:'person', guide:{...guide,part:'person'} }).guide, null);
   assert.equal(response({ guide: { ...guide, to: [55, 101] } }).guide, null);
   assert.equal(response({ stage: 'ready', ready_to_shoot: true }).guide, undefined);
+});
+
+test('镜头包按头部、手部和身体分配指导目标', () => {
+  assert.equal(shotParts.window[1], 'head');
+  assert.equal(shotParts.denim[1], 'hand');
+  assert.equal(shotParts.together[0], 'person');
+  assert.match(coach.context({guide_part:'hand', zoom:2}), /只指导手部姿势/);
+  assert.match(coach.context({guide_part:'head', zoom:3}), /当前取景倍率 3×/);
+});
+
+test('硬件变焦滑杆受设备能力约束并支持 reset', async () => {
+  const elements = {};
+  global.document = {getElementById:id => elements[id]={setAttribute(k,v){this[k]=v;}}};
+  let native=1, changed=0;
+  const zoom=createZoom(()=>{},()=>{throw new Error('unexpected zoom fallback');});
+  zoom.attach({getCapabilities:()=>({zoom:{min:1,max:3,step:.5}}),getSettings:()=>({zoom:native}),
+    async applyConstraints({advanced}){native=advanced[0].zoom;}});
+  assert.deepEqual(zoom.info(),{min:1,max:3,value:1});
+  assert.equal(await zoom.set(2),true);
+  assert.equal(native,2);
+  elements.zoomRange.value=2.5;
+  await elements.zoomRange.oninput();
+  assert.equal(native,2.5);
+  await elements.zoomReset.onclick();
+  assert.equal(native,1);
+  delete global.document;
 });
 
 test('新场景封面存在，拍摄提示与子镜头一致', () => {
